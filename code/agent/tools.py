@@ -1,0 +1,348 @@
+"""The deterministic tool layer the agent is allowed to see.
+
+Every number the model reads comes from here. The model never does arithmetic
+and never writes a metric itself. No tool inspects the question text, and no
+tool branches on a case_id or campaign_id."""
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Any
+
+from .config import DATASET_DIR
+from .data import CONFIRMED, PENDING, UNAVAILABLE, Dataset, dataset
+
+
+def _case(ds: Dataset, case_id: str) -> tuple[dict[str, Any], str]:
+    req = ds.request(case_id)
+    return req, req["as_of"]
+
+
+# ---------------------------------------------------------------- get_brief
+
+def get_brief(case_id: str, ds: Dataset | None = None) -> dict[str, Any]:
+    ds = ds or dataset()
+    req, _ = _case(ds, case_id)
+    brief = ds.briefs.get(req["campaign_id"], {})
+    return {
+        "case_id": case_id,
+        "campaign_id": req["campaign_id"],
+        "question": req["question"],
+        "as_of": req["as_of"],
+        "decision_deadline": req["decision_deadline"],
+        "budget_usd": req["budget_usd"],
+        "objective": req["objective"],
+        "success_event": req["success_event"],
+        "outcome_value_usd": req["outcome_value_usd"],
+        "incentive_cost_usd": req["incentive_cost_usd"],
+        "secondary_metric": req["secondary_metric"],
+        "secondary_operator": req["secondary_operator"],
+        "secondary_limit_pct": req["secondary_limit_pct"],
+        "brief_file": brief.get("brief_file"),
+        "brief_markdown": brief.get("text"),
+    }
+
+
+# ----------------------------------------------------------- list_candidates
+
+def list_candidates(case_id: str, ds: Dataset | None = None) -> dict[str, Any]:
+    """Fundable ad x scope pairs. Only scopes tied to this case_id with
+    eligible = 1; peer scopes (case_id NULL) are never allocation targets."""
+    ds = ds or dataset()
+    req, as_of = _case(ds, case_id)
+    eligible = ds.scopes(case_id, eligible_only=True)
+    all_scopes = ds.scopes(case_id, eligible_only=False)
+    scope_ids = [s["scope_id"] for s in eligible]
+    candidates = []
+    for d in ds.deliveries(scope_ids):
+        scope = next(s for s in eligible if s["scope_id"] == d["scope_id"])
+        limit = ds.ad_limit(d["scope_id"], d["ad_id"], as_of)
+        ad = ds.ad(d["ad_id"]) or {}
+        candidates.append({
+            "ad_id": d["ad_id"],
+            "scope_id": d["scope_id"],
+            "delivery_id": d["delivery_id"],
+            "delivery_date": d["delivery_date"],
+            "observed_spend_usd": d["spend_usd"],
+            "impressions": d["impressions"],
+            "clicks": d["clicks"],
+            "interactions": d["interactions"],
+            "video_starts": d["video_starts"],
+            "ad_source": ad.get("ad_source"),
+            "brand": ad.get("brand"),
+            "scope_cap_usd": scope["max_spend_usd"],
+            "ad_limit": None if not limit else {
+                "limit_id": limit["limit_id"],
+                "max_spend_usd": limit["max_spend_usd"],
+                "remaining_capacity": limit["remaining_capacity"],
+                "effective_on": limit["effective_on"],
+                "reason": limit["reason"],
+            },
+            "allocatable_cap_usd": _cap(scope["max_spend_usd"], limit),
+        })
+    return {
+        "case_id": case_id,
+        "as_of": as_of,
+        "budget_usd": req["budget_usd"],
+        "eligible_scopes": eligible,
+        "excluded_scopes": [s for s in all_scopes if not s.get("eligible")],
+        "candidates": candidates,
+    }
+
+
+def _cap(scope_cap: float | None, limit: dict[str, Any] | None) -> float | None:
+    caps = [c for c in (scope_cap, (limit or {}).get("max_spend_usd")) if c is not None]
+    return min(caps) if caps else None
+
+
+# ------------------------------------------------------------- get_metrics
+
+def get_metrics(
+    case_id: str,
+    ad_id: str,
+    scope_id: str,
+    ds: Dataset | None = None,
+    unit_value_usd: float | None = None,
+    incentive_usd: float | None = None,
+) -> dict[str, Any]:
+    """Primary and secondary for one ad x scope, computed from its deliveries.
+
+    unit_value_usd / incentive_usd are supplied by the caller because some
+    requests state per-ad contribution terms in the question rather than in the
+    outcome_value_usd column. The arithmetic stays here; only the figure is
+    passed in."""
+    ds = ds or dataset()
+    req, as_of = _case(ds, case_id)
+    event = req["success_event"]
+    metric = req["secondary_metric"]
+
+    # Track provenance before merging, so the caller can see which source won
+    # and the plan validator can catch a net_value case nobody priced.
+    if unit_value_usd is not None:
+        unit_value_source = "override"
+    elif req["outcome_value_usd"] is not None:
+        unit_value_usd = req["outcome_value_usd"]
+        unit_value_source = "brief_column"
+    else:
+        unit_value_source = "none"
+    if incentive_usd is None:
+        incentive_usd = req["incentive_cost_usd"]
+
+    warning = None
+    if req["objective"] == "net_value" and unit_value_source == "none":
+        warning = (
+            "objective is net_value but no outcome_value_usd column and no "
+            "unit_value_usd override are available for this ad/scope. Re-read "
+            "the question for a per-ad contribution figure (e.g. '$22 per "
+            "qualifying unit for ad_09') and pass it as unit_value_usd. "
+            "propose_plan will reject a net_value allocation funded without one."
+        )
+
+    rows = [d for d in ds.deliveries([scope_id]) if d["ad_id"] == ad_id]
+    if not rows:
+        return {"case_id": case_id, "ad_id": ad_id, "scope_id": scope_id,
+                "error": "no delivery for this ad in this scope"}
+
+    out = []
+    for d in rows:
+        outcomes = ds.outcome_count(d["delivery_id"], event, as_of)
+        sec, sec_row = ds.secondary_rate(d["delivery_id"], metric, as_of)
+        spend = float(d["spend_usd"])
+        cpo = (round(spend / outcomes.value, 2)
+               if outcomes.status == CONFIRMED and outcomes.value else None)
+        net = None
+        if outcomes.status == CONFIRMED and outcomes.value is not None and unit_value_usd is not None:
+            per = unit_value_usd - (incentive_usd or 0.0)
+            net = round(outcomes.value * per - spend, 2)
+        out.append({
+            "delivery_id": d["delivery_id"],
+            "delivery_date": d["delivery_date"],
+            "spend_usd": spend,
+            "qualifying_outcomes": outcomes.value,
+            "outcome_status": outcomes.status,
+            "outcome_source_id": outcomes.source_id,
+            "funnel": [
+                {"event": r["event"], "count": r["count"], "report_id": r["report_id"],
+                 "reported_on": r["reported_on"], "settles_on": r["settles_on"],
+                 "measurement_definition": r["measurement_definition"]}
+                for r in ds.outcome_rows(d["delivery_id"], as_of)
+            ],
+            "cost_per_outcome_usd": cpo,
+            "net_value_usd": net,
+            "unit_value_used_usd": unit_value_usd,
+            "unit_value_source": unit_value_source,
+            "incentive_used_usd": incentive_usd,
+            "secondary": {
+                "name": metric,
+                "value": sec.value,
+                "unit": "percent",
+                "status": sec.status,
+                "operator": req["secondary_operator"],
+                "limit": req["secondary_limit_pct"],
+                "meets_limit": check_limit(sec.value, req["secondary_operator"],
+                                           req["secondary_limit_pct"], sec.status),
+                "numerator": (sec_row or {}).get("numerator"),
+                "denominator": (sec_row or {}).get("denominator"),
+                "window_days": (sec_row or {}).get("window_days"),
+                "report_id": (sec_row or {}).get("report_id"),
+                "settles_on": (sec_row or {}).get("settles_on"),
+            },
+        })
+    return {"case_id": case_id, "ad_id": ad_id, "scope_id": scope_id,
+            "as_of": as_of, "success_event": event, "deliveries": out,
+            "warning": warning}
+
+
+def check_limit(value: float | None, operator: str | None,
+                limit: float | None, status: str = CONFIRMED) -> bool | None:
+    """None when the evidence cannot establish a pass or a fail."""
+    if value is None or limit is None or not operator or status != CONFIRMED:
+        return None
+    if operator == "<=":
+        return value <= limit
+    if operator == ">=":
+        return value >= limit
+    if operator == "<":
+        return value < limit
+    if operator == ">":
+        return value > limit
+    return None
+
+
+def pooled_secondary(pairs: list[tuple[float, float]], operator: str,
+                     limit: float) -> dict[str, Any]:
+    """Combined rate over several cohorts, for requests that apply the limit to
+    the rollout rather than to each placement."""
+    num = sum(p[0] for p in pairs)
+    den = sum(p[1] for p in pairs)
+    value = round(num / den * 100, 2) if den else None
+    return {"numerator": num, "denominator": den, "value": value,
+            "operator": operator, "limit": limit,
+            "meets_limit": check_limit(value, operator, limit,
+                                       CONFIRMED if den else UNAVAILABLE)}
+
+
+def project_outcomes(quoted_budget_usd: float, historical_spend_usd: float,
+                     historical_outcomes: float) -> int | None:
+    """floor(quoted / historical_spend * historical_outcomes), the projection
+    several requests spell out. Floor to a whole outcome."""
+    if not historical_spend_usd:
+        return None
+    return int(math.floor(quoted_budget_usd / historical_spend_usd * historical_outcomes))
+
+
+# ---------------------------------------------------------- get_comparison
+
+def get_comparison(case_id: str, ds: Dataset | None = None,
+                   comparison_id: str | None = None) -> dict[str, Any]:
+    ds = ds or dataset()
+    req, as_of = _case(ds, case_id)
+    scope_ids = [s["scope_id"] for s in ds.scopes(case_id)]
+    delivery_ids = [d["delivery_id"] for d in ds.deliveries(scope_ids)]
+    rows = (ds.comparison_rows(comparison_id, as_of) if comparison_id
+            else ds.ab_rows(delivery_ids, as_of))
+    comparisons: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        comp = comparisons.setdefault(r["comparison_id"], {
+            "comparison_id": r["comparison_id"], "reported_on": r["reported_on"], "arms": {}})
+        arm = comp["arms"].setdefault(r["arm_id"], {
+            "arm_id": r["arm_id"], "deliveries": [],
+            "assignment_method": r["assignment_method"],
+            "changed_element": r["changed_element"], "held_fixed": r["held_fixed"]})
+        d = ds.delivery(r["delivery_id"]) or {}
+        outcomes = ds.outcome_count(r["delivery_id"], req["success_event"], as_of)
+        sec, sec_row = ds.secondary_rate(r["delivery_id"], req["secondary_metric"], as_of)
+        arm["deliveries"].append({
+            "delivery_id": r["delivery_id"], "ad_id": d.get("ad_id"),
+            "scope_id": d.get("scope_id"), "spend_usd": d.get("spend_usd"),
+            "qualifying_outcomes": outcomes.value, "outcome_status": outcomes.status,
+            "cost_per_outcome_usd": (round(d["spend_usd"] / outcomes.value, 2)
+                                     if outcomes.status == CONFIRMED and outcomes.value else None),
+            "secondary_value": sec.value, "secondary_status": sec.status,
+            "secondary_numerator": (sec_row or {}).get("numerator"),
+            "secondary_denominator": (sec_row or {}).get("denominator"),
+            "meets_limit": check_limit(sec.value, req["secondary_operator"],
+                                       req["secondary_limit_pct"], sec.status),
+        })
+    for comp in comparisons.values():
+        comp["arms"] = list(comp["arms"].values())
+    return {"case_id": case_id, "as_of": as_of,
+            "comparisons": list(comparisons.values())}
+
+
+# ------------------------------------------------------ get_video_segments
+
+def get_video_segments(case_id: str, delivery_id: str,
+                       ds: Dataset | None = None) -> dict[str, Any]:
+    ds = ds or dataset()
+    _, as_of = _case(ds, case_id)
+    d = ds.delivery(delivery_id) or {}
+    ad = ds.ad(d.get("ad_id", "")) or {}
+    segs = []
+    for s in ds.video_segments(delivery_id, as_of):
+        start, end = s["segment_start_ms"], s["segment_end_ms"]
+        held = s["playbacks_at_end"] / s["playbacks_at_start"] if s["playbacks_at_start"] else None
+        segs.append({
+            "segment_report_id": s["segment_report_id"],
+            "segment_start_ms": start, "segment_end_ms": end,
+            "window": f"{_ts(start)}-{_ts(end)}",
+            "playbacks_at_start": s["playbacks_at_start"],
+            "playbacks_at_end": s["playbacks_at_end"],
+            "retention": None if held is None else round(held * 100, 2),
+            "cta_clicks": s["cta_clicks"], "reported_on": s["reported_on"],
+        })
+    return {"case_id": case_id, "delivery_id": delivery_id, "ad_id": d.get("ad_id"),
+            "media_path": ad.get("media_path"), "segments": segs}
+
+
+def _ts(ms: int) -> str:
+    total = ms // 1000
+    return f"{total // 60:02d}:{total % 60:02d}"
+
+
+# --------------------------------------------------------------- get_creative
+
+def get_creative(ad_id: str, ds: Dataset | None = None) -> dict[str, Any]:
+    ds = ds or dataset()
+    ad = ds.ad(ad_id)
+    if not ad:
+        return {"ad_id": ad_id, "error": "unknown ad_id"}
+    media = ad.get("media_path") or ""
+    path = DATASET_DIR / media if media else None
+    return {
+        "ad_id": ad_id, "campaign_id": ad["campaign_id"], "brand": ad["brand"],
+        "ad_source": ad["ad_source"], "ad_copy": ad["ad_copy"], "cta": ad["cta"],
+        "media_path": media,
+        "media_kind": _kind(media),
+        "media_exists": bool(path and path.exists()),
+        "media_abspath": str(path) if path and path.exists() else None,
+    }
+
+
+def _kind(media: str) -> str | None:
+    ext = Path(media).suffix.lower()
+    if ext in {".jpg", ".jpeg", ".png", ".webp"}:
+        return "image"
+    if ext in {".mp4", ".mov", ".webm"}:
+        return "video"
+    return None
+
+
+def get_peer_benchmarks(case_id: str, ds: Dataset | None = None) -> dict[str, Any]:
+    """Peer creatives and peer deliveries, for ideas and benchmarking only."""
+    ds = ds or dataset()
+    req, as_of = _case(ds, case_id)
+    peers = ds.campaign_ads(req["campaign_id"], ad_source="peer")
+    peer_scope_ids = [s["scope_id"] for s in ds.peer_scopes()]
+    rows = [d for d in ds.deliveries(peer_scope_ids)
+            if d["ad_id"] in {p["ad_id"] for p in peers}]
+    return {"case_id": case_id, "fundable": False,
+            "note": "peer scopes carry no case_id and are never allocation targets",
+            "peer_ads": peers,
+            "peer_deliveries": [{
+                "delivery_id": d["delivery_id"], "ad_id": d["ad_id"],
+                "scope_id": d["scope_id"], "spend_usd": d["spend_usd"],
+                "impressions": d["impressions"], "clicks": d["clicks"],
+                "qualifying_outcomes": ds.outcome_count(
+                    d["delivery_id"], req["success_event"], as_of).value,
+            } for d in rows]}

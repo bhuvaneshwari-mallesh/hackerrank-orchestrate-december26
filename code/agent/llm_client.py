@@ -1,0 +1,154 @@
+"""OpenRouter client. Pinned slugs, token-bucket throttle, backoff on 429/5xx,
+and every call written to the UsageLedger."""
+from __future__ import annotations
+
+import random
+import threading
+import time
+from typing import Any
+
+import requests
+
+from .config import FREE_TIER_RPM, PAID_RPM, OPENROUTER_BASE_URL, Settings, estimate_cost_usd
+from .usage_ledger import UsageLedger
+
+
+class RateLimitExhausted(RuntimeError):
+    """Raised when backoff is exhausted; the runner checkpoints and stops."""
+
+
+class TokenBucket:
+    def __init__(self, rate_per_min: int):
+        self.capacity = max(1, rate_per_min)
+        self.tokens = float(self.capacity)
+        self.refill_per_sec = self.capacity / 60.0
+        self.updated = time.monotonic()
+        self._lock = threading.Lock()
+
+    def take(self) -> None:
+        while True:
+            with self._lock:
+                now = time.monotonic()
+                self.tokens = min(
+                    self.capacity, self.tokens + (now - self.updated) * self.refill_per_sec
+                )
+                self.updated = now
+                if self.tokens >= 1.0:
+                    self.tokens -= 1.0
+                    return
+                wait = (1.0 - self.tokens) / self.refill_per_sec
+            time.sleep(min(wait, 5.0))
+
+
+class OpenRouterClient:
+    def __init__(
+        self,
+        settings: Settings,
+        ledger: UsageLedger,
+        rpm: int | None = None,
+        max_attempts: int = 5,
+        timeout: int = 180,
+    ):
+        self.settings = settings
+        self.ledger = ledger
+        # prod has no :free daily cap, so it can run at the wider paid-tier rate.
+        rpm = rpm or (PAID_RPM if settings.profile == "prod" else FREE_TIER_RPM)
+        self.bucket = TokenBucket(rpm)
+        self.max_attempts = max_attempts
+        self.timeout = timeout
+        self.session = requests.Session()
+
+    def chat(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        purpose: str,
+        case_id: str | None = None,
+        model: str | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | None = None,
+        response_format: dict[str, Any] | None = None,
+        temperature: float = 0.0,
+        max_tokens: int | None = None,
+    ) -> dict[str, Any]:
+        model = model or self.settings.text_model
+        payload: dict[str, Any] = {
+            "model": model,
+            "messages": messages,
+            "temperature": temperature,
+            # Makes OpenRouter return measured credit cost alongside token counts.
+            "usage": {"include": True},
+        }
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = tool_choice or "auto"
+        if response_format:
+            payload["response_format"] = response_format
+        if max_tokens:
+            payload["max_tokens"] = max_tokens
+
+        last_error = None
+        for attempt in range(1, self.max_attempts + 1):
+            self.bucket.take()
+            started = time.monotonic()
+            status: int | None = None
+            try:
+                resp = self.session.post(
+                    f"{OPENROUTER_BASE_URL}/chat/completions",
+                    headers=self.settings.auth_headers(),
+                    json=payload,
+                    timeout=self.timeout,
+                )
+                status = resp.status_code
+                latency_ms = int((time.monotonic() - started) * 1000)
+                if status == 200:
+                    body = resp.json()
+                    # A provider that silently swapped the model invalidates the
+                    # usage report, so surface it rather than accept it.
+                    served = body.get("model")
+                    if served and served.split("@")[0] != model:
+                        self.ledger.record(
+                            case_id=case_id, purpose=purpose, model=model,
+                            provider="openrouter", attempt=attempt, status=status,
+                            ok=False, latency_ms=latency_ms, prompt_tokens=None,
+                            completion_tokens=None, total_tokens=None, cached_tokens=None,
+                            reasoning_tokens=None, cost_usd=None, generation_id=body.get("id"),
+                            error=f"model mismatch: asked {model}, served {served}",
+                        )
+                        raise RateLimitExhausted(
+                            f"OpenRouter served {served} instead of pinned {model}"
+                        )
+                    usage = UsageLedger.usage_from_response(body)
+                    # On "dev" (:free) this gives the paid-tier cost the same
+                    # call would have incurred, so usage_report.md can state a
+                    # real figure instead of leaving every dev row at $0.
+                    est = estimate_cost_usd(
+                        model, usage.get("prompt_tokens") or 0, usage.get("completion_tokens") or 0,
+                    )
+                    self.ledger.record(
+                        case_id=case_id, purpose=purpose, model=model,
+                        attempt=attempt, status=status, ok=True,
+                        latency_ms=latency_ms, error=None,
+                        estimated_paid_cost_usd=est, **usage,
+                    )
+                    return body
+                last_error = f"HTTP {status}: {resp.text[:300]}"
+                retryable = status == 429 or status >= 500
+            except requests.RequestException as exc:
+                latency_ms = int((time.monotonic() - started) * 1000)
+                last_error = f"{type(exc).__name__}: {exc}"
+                retryable = True
+
+            self.ledger.record(
+                case_id=case_id, purpose=purpose, model=model, provider="openrouter",
+                attempt=attempt, status=status, ok=False, latency_ms=latency_ms,
+                prompt_tokens=None, completion_tokens=None, total_tokens=None,
+                cached_tokens=None, reasoning_tokens=None, cost_usd=None,
+                generation_id=None, error=last_error,
+            )
+            if not retryable or attempt == self.max_attempts:
+                break
+            # Exponential backoff with jitter; free endpoints throttle hard.
+            time.sleep(min(60.0, (2 ** attempt) + random.uniform(0, 1.5)))
+
+        raise RateLimitExhausted(f"{purpose} failed after {self.max_attempts} attempts: {last_error}")
