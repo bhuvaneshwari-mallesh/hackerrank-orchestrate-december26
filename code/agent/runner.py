@@ -203,6 +203,11 @@ def write_output_csv(paths: RunPaths, case_ids: list[str], dest: Path) -> int:
                         val if val is not None else [],
                         ensure_ascii=False, separators=(",", ":"),
                     )
+                elif col == "rationale":
+                    # Keep every rationale on one physical line. A newline
+                    # inside a quoted field is valid CSV, but no published
+                    # answer has one, and it breaks any line-based reader.
+                    out[col] = " ".join(str(val or "").split())
                 else:
                     out[col] = val
             writer.writerow(out)

@@ -35,6 +35,10 @@ def main() -> int:
                     help="use sample_marketing_requests.csv for sample runs")
     ap.add_argument("--out", default=str(REPO_ROOT / "output.csv"))
     ap.add_argument("--no-resume", action="store_true")
+    ap.add_argument("--rebuild-csv", action="store_true",
+                    help="assemble output.csv from every saved case of the "
+                         "run, making no model calls; use after re-solving a "
+                         "subset with --cases")
     ap.add_argument("--continue-on-error", action="store_true")
     ap.add_argument("--workers", type=int, default=1,
                     help="solve this many cases concurrently (default 1). "
@@ -42,8 +46,18 @@ def main() -> int:
                          "throughput without raising the request rate.")
     args = ap.parse_args()
 
-    settings = load_settings(profile=args.profile)
     ds = dataset()
+
+    if args.rebuild_csv:
+        # No model calls, no API key needed: every answer is already saved.
+        run_id = args.run_id or "full500"
+        paths = run_paths(run_id)
+        ids = ds.ordered_case_ids(args.source)
+        written = write_output_csv(paths, ids, Path(args.out))
+        print(f"rebuilt {args.out} from {run_id}: {written} rows")
+        return 0
+
+    settings = load_settings(profile=args.profile)
 
     if args.cases:
         case_ids = [c.strip() for c in args.cases.split(",") if c.strip()]
@@ -83,11 +97,21 @@ def main() -> int:
     )
     print(f"solved={stats['solved']} skipped={stats['skipped']} failed={stats['failed']}")
 
-    if stats["failed"] == 0:
+    if stats["failed"]:
+        print("not writing output.csv while cases are unsolved; rerun to resume")
+    elif args.cases or args.limit:
+        # A subset run must never overwrite the submission CSV with a short
+        # one: output.csv has to carry every scored case. Re-solving a few
+        # cases updates their saved results, and the CSV is then rebuilt from
+        # all of them with --rebuild-csv.
+        print(f"re-solved {stats['solved']} case(s); their saved results are "
+              f"updated under {paths.cases}.")
+        print(f"output.csv NOT written, because this was a subset run and the "
+              f"submission CSV must hold every scored case. Rebuild it with:")
+        print(f"    python {Path(__file__).name} --rebuild-csv")
+    else:
         written = write_output_csv(paths, case_ids, Path(args.out))
         print(f"wrote {written} rows to {args.out}")
-    else:
-        print("not writing output.csv while cases are unsolved; rerun to resume")
     return 1 if stats["failed"] else 0
 
 

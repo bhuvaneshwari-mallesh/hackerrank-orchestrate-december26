@@ -745,6 +745,30 @@ def _check_ranking(v, objective, truth, allocs, metrics, budget) -> None:
             reported[key] = val
     pool = {k: val for k, val in reported.items()
             if truth.get(k, {}).get("meets_limit") is True}
+
+    # A candidate that could not have been funded is not evidence of a bad
+    # ranking. Its own market's cap may already be spent by a better ad in
+    # that same scope -- which is exactly what happens when a question says
+    # to use the room in each approved market -- and the pairwise comparison
+    # would otherwise flag the correct plan. Drop any unfunded candidate
+    # whose scope has no room left once the funded allocations are counted.
+    spent_in_scope: dict[str, float] = {}
+    for a in allocs:
+        s_id = (a.get("scope") or {}).get("scope_id")
+        if s_id:
+            spent_in_scope[s_id] = (spent_in_scope.get(s_id, 0.0)
+                                    + (_num(a.get("allocation_usd")) or 0.0))
+    blocked = set()
+    for key in pool:
+        if key in funded:
+            continue
+        _, s_id = key
+        cap = truth.get(key, {}).get("scope_cap")
+        if cap is not None and spent_in_scope.get(s_id, 0.0) >= cap - CENTS:
+            blocked.add(key)
+    for key in blocked:
+        pool.pop(key, None)
+
     if len(pool) < 2:
         return
     better_is_higher = objective in ("net_value", "max_confirmed_outcomes")

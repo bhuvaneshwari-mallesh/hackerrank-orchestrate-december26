@@ -1,6 +1,6 @@
 # Evaluation
 
-Generated 2026-12-13T09:25:56+00:00 from `output.csv` against `marketing_requests.csv`.
+Generated 2026-12-13T11:04:55+00:00 from `output.csv` against `marketing_requests.csv`.
 
 Each case is reviewed on three axes, as the problem statement asks: **evidence** (were the right records retrieved, from the correct scope, at or before the cutoff), **reasoning** (are the metrics computed from the right records, do the creative claims follow, does a proposed test answer the question) and **decision** (does the plan follow the objective and respect eligibility, budget and the secondary limit).
 
@@ -14,28 +14,28 @@ A case's verdict on an axis is the worse of the two layers, and its overall verd
 ## Summary
 
 - Cases evaluated: **500**
-- Judged by model: **406** (the remainder show their deterministic verdict only)
-- Pass: **401** · Warn: **92** · Fail: **7**
+- Judged by model: **500**
+- Pass: **400** · Warn: **91** · Fail: **9**
 
 ### By axis
 
 | axis | pass | warn | fail |
 |---|---|---|---|
-| evidence | 484 | 14 | 2 |
-| reasoning | 461 | 34 | 5 |
-| decision | 448 | 50 | 2 |
+| evidence | 470 | 26 | 4 |
+| reasoning | 448 | 45 | 7 |
+| decision | 469 | 30 | 1 |
 
 ### Most frequent deterministic findings
 
 | severity | code | cases |
 |---|---|---|
-| warn | `possibly_misranked` | 47 |
-| warn | `proposed_test_underspecified` | 2 |
+| warn | `possibly_misranked` | 27 |
+| warn | `proposed_test_underspecified` | 3 |
 | warn | `candidates_not_evaluated` | 1 |
 
 ### Cases to look at first
 
-[case_217](#case_217), [case_293](#case_293), [case_308](#case_308), [case_385](#case_385), [case_444](#case_444), [case_611](#case_611), [case_643](#case_643)
+[case_217](#case_217), [case_245](#case_245), [case_263](#case_263), [case_293](#case_293), [case_308](#case_308), [case_385](#case_385), [case_587](#case_587), [case_611](#case_611), [case_643](#case_643)
 
 ---
 
@@ -59,11 +59,11 @@ _The agent soundly chose ad_09: both candidates satisfy the <=6% limit, ad_09 yi
 
 Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-10-15 · 3 candidate(s) · 2 funded
 
-_The agent correctly used delivery-level records, ranked by cost per outcome, and funded the two efficient Colorado placements to cap within the $130 budget._
+_The agent correctly identifies ad_98 as the credited creative via delivery data, funds it in both markets at cap, and leaves remainder unallocated per constraints._
 
-- _evidence_ (pass): Agent cites delivery-level outcome and secondary reports for all three candidates and flags the planning deck's outcome misattribution; references match the recomputed records and are relevant to the cutoff.
-- _reasoning_ (pass): The agent ranks by cost_per_outcome ($6.79 < $11.88 < $20.19), applies the <=10% uninstall filter (all pass), and prefers delivery-level over deck attribution, matching the question's rule.
-- _decision_ (pass): $130 funds the two cheapest placements to cap ($65 + $65), exhausting budget; scope_656 at $20.19 (3x) is held back, honoring cost_per_outcome and the budget.
+- _evidence_ (pass): Agent cites confirmed delivery-level outcome reports and secondary reports for all three candidates, matching recomputed figures and respecting as_of cutoff.
+- _reasoning_ (pass): Agent correctly prioritizes lower cost_per_outcome (ad_98 $6.79 vs ad_97 $11.88 in same scope) and funds both ad_98 scopes at their allocatable caps, per account note to use delivery-level results.
+- _decision_ (pass): Plan funds ad_98 in both approved markets at full caps ($100), respects allocatable_cap_usd limits, meets secondary uninstall constraint, and leaves $30 unallocated as no other eligible placements exist.
 
 ### case_38
 
@@ -119,7 +119,11 @@ _The agent correctly identifies ad_50 as the lead, supported by the cited record
 
 Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-04-11 · 4 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent soundly used available data to select the lower-cost variant meeting all constraints, though the requested delivery_1963 benchmark was absent from the evidence._
+
+- _evidence_ (pass): Agent used the recomputed source records for eligible candidates (ad_58 and ad_61 in scope_1082) and cited corresponding outcome and secondary reports; delivery_1963 was not in the provided data.
+- _reasoning_ (pass): Agent correctly ranked by cost_per_outcome (lower better), both candidates meet secondary failure-rate limit, and chose ad_58 ($4.14 vs $5.64) within its allocatable cap, matching the question's objective.
+- _decision_ (pass): Full $135 allocated to ad_58 in scope_1082 respects the allocatable cap and budget, answers where to spend for first verified cross-posts, and leaves no budget unallocated contrary to any stated constraint.
 
 ### case_47
 
@@ -163,15 +167,23 @@ _The agent correctly funds the cheapest eligible, guardrail-passing delivery (ad
 
 Objective `cost_per_outcome` · budget $166.0 · cutoff 2026-01-27 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly selects the only model-check creative that meets the rejection-rate limit for the NYC test, pairs it with the compliant Chicago rollout, respects all caps and the Jan 31 reporting deadline, and leaves budget unallocated as required._
+
+- _evidence_ (pass): Agent cites the three recomputed candidates and their outcome/secondary reports (1499, 819, 1501, 820, 1503, 821). The signed NY placement quote is reflected in ad_01's ad_limit_cap_usd=47 from the authoritative data. Coverage is complete and relevant.
+- _reasoning_ (pass): Conclusions follow: ad_01 scope_287 is the only candidate with model-check creative and meets secondary limit (8.33% ≤12%). ad_05 scope_288 meets secondary limit (8.89%) for Chicago rollout. ad_05 scope_287 fails secondary limit (14.29% >12%) and is excluded. Timing analysis uses the quote's Jan 28 slot plus two-day fulfillment to meet Jan 31 deadline.
+- _decision_ (pass): Plan funds NYC test (ad_01) at its $47 cap and Chicago rollout (ad_05 scope_288) at its $68 cap, respecting allocatable caps. Leaves $51 unallocated because no other eligible candidate meets the secondary limit, which the question allows. Objective satisfied: NYC test with model-check creative, Chicago rollout reserved.
 
 ### case_52
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: warn · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $150.0 · cutoff 2026-05-22 · 4 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent soundly selects control variant ad_71 using pilot data, meets all constraints, and answers each question requirement, though artwork clearance citation is absent._
+
+- _evidence_ (warn): Agent cites pilot, outcome, and secondary reports for metrics but does not include a source reference for the signed storefront artwork clearance (ad-limit_703, ad-limit_704) that the question explicitly requires checking.
+- _reasoning_ (pass): Conclusions follow recomputed figures: ad_71 has lower cost per outcome ($7.34 vs $8.80), both meet invalid code rate limit, assignment audit reconciled, new opening line credited with no improvement, clean comparison provided, and artwork clearance conditions stated.
+- _decision_ (pass): Plan funds ad_71 at its $150 allocatable cap, matching the pilot's best performer and respecting the cap; budget fully allocated lawfully, and all question directives (reserve slot, reconcile audit, credit opening line, check clearance) are addressed.
 
 ### case_54
 
@@ -194,7 +206,11 @@ Deterministic findings:
 
 Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-08-19 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly funds ad_47 to its $60 cap, leaves $60 unallocated due to ad_46's zero outcomes, and recommends a follow-up creative test for ad_46 per the account note's zero-count condition._
+
+- _evidence_ (pass): Agent cites outcome-report_1661 (ad_46 zero outcomes), secondary-report_897 (ad_46 secondary 5.52% ≤8%), outcome-report_1659 (ad_47 60 outcomes), secondary-report_898 (ad_47 secondary 5.31% ≤8%), matching recomputed figures at cutoff.
+- _reasoning_ (pass): Ad_46 has settled count zero (0 qualifying outcomes), triggering account note condition for follow-up test. Ad_47 meets cost_per_outcome ($5.28) and secondary limit; its allocatable_cap_usd=$60 respects ad_limit_cap. Zero outcomes make ad_46 unfundable under cost_per_outcome, leaving $60 unallocated.
+- _decision_ (pass): Plan allocates $60 to ad_47 (its cap), leaves $60 unallocated per caps and zero outcomes, and recommends follow-up creative test for ad_46 as account note requires when settled count is zero.
 
 ### case_57
 
@@ -222,11 +238,15 @@ _The agent correctly cites pre-cutoff evidence, concludes the newer ad_184 is un
 
 ### case_59
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: warn · reasoning: pass · decision: pass
 
 Objective `net_value` · budget $135.0 · cutoff 2026-07-24 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent selected ad_101 via correct net-value calculation but did not cite contribution-term sources._
+
+- _evidence_ (warn): Cited historical outcome and secondary reports matching recomputed figures for both ads, but omitted citation for signed contribution terms ($9.20/$6.30) required by the question.
+- _reasoning_ (pass): Correctly applied question's formula: projected outcomes via floor(reservation × historical outcomes/$), net value = (contribution − incentive) × projected − reservation, verified secondary rate ≤8%, and picked higher net value (ad_101 46.65 > ad_102 26).
+- _decision_ (pass): Funded ad_101 at its $135 allocatable cap, used only one reservation, and allocated full budget because both options showed positive net value, adhering to the question's constraints.
 
 ### case_60
 
@@ -351,10 +371,14 @@ _The agent correctly applies the >=8 confirmed-outcome gate and cost_per_outcome
 
 Objective `cost_per_outcome` · budget $150.0 · cutoff 2026-07-16 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly chooses ad_201 as the rollout-ready variant, documents the completed A/B test results, and proposes a compliant follow-up test._
+
 Notes:
 - `creative_claim_unreferenced` (reasoning): creative recommendation for ad_201 cites no timestamp, image detail or line of copy
 
+- _evidence_ (pass): Agent cites recomputed source records (outcome-report_5234/5235, secondary-report_2044/2045, delivery_1978/1979) and video segments (558-560) for creative details, all dated before the 2026-07-16 cutoff.
+- _reasoning_ (pass): Selection of ad_201 follows the cost_per_outcome objective (9.94 vs 13.45) with both arms meeting the ≤10% return limit; follow-up test proposes a single creative edit (moving outdoor scene to hook) while holding cue, audience, placement, offer, destination, CTA fixed.
+- _decision_ (pass): Full $150 allocated to ad_201 respects its allocatable_cap_usd of 150 and the cost_per_outcome objective; plan cites timestamp 00:31-00:35 and image detail for go-live decision.
 
 ### case_72
 
@@ -374,7 +398,11 @@ _The agent soundly applied the cost_per_outcome rule, funded ad_85 in scope_1097
 
 Objective `cost_per_outcome` · budget $125.0 · cutoff 2026-10-10 · 4 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly dismissed missing delivery_1988 benchmark and allocated budget to best-performing eligible ad per cost_per_outcome and secondary constraint._
+
+- _evidence_ (pass): Agent used recomputed eligible candidates (scope_1100 ads), cited source reports for metrics, acknowledged delivery_1988 absent from data.
+- _reasoning_ (pass): Correctly concluded delivery_1988 unavailable as benchmark; selected ad_135 for lower cost_per_outcome ($4.91 vs $6.22) with same spend, meeting secondary limit, aligning with cost_per_outcome objective.
+- _decision_ (pass): Allocated full $125 to ad_135 within its allocatable_cap_usd (125) and scope_cap_usd (125), answering where to spend for first submitted reviews; unallocated $0 lawful.
 
 ### case_74
 
@@ -514,15 +542,23 @@ _The agent correctly funds eligible ad_208 with the full $160 (lowest confirmed 
 
 Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-06-02 · 2 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly funds only ad_12 up to its $65 cap, leaving $65 unallocated because ad_13 lacks the required 11 confirmed outcomes._
+
+- _evidence_ (pass): Agent cites source reports for ad_12's 13 confirmed outcomes and ad_13's pending status as of 2026-06-02, matching recomputed figures and the cutoff.
+- _reasoning_ (pass): Agent applies the client's 11-confirmed-outcome threshold: ad_12 qualifies (13), ad_13 does not (0), so only ad_12 is funded up to its $65 allocatable cap.
+- _decision_ (pass): Plan allocates $65 to the sole proven option, respects the ad-specific cap, and leaves $65 unallocated because no other candidate meets the 11-outcome rule, answering the commitment question.
 
 ### case_88
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: warn · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $166.0 · cutoff 2026-01-27 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly approves eligible bookings, identifies $17 remainder insufficient for the $28+ model-check test, and notes the test would meet the deadline if funded._
+
+- _evidence_ (warn): Candidate records correctly used and cited for bookings, but signed quote (ad-limit_13) details for model-check test cost and setup fee are not cited in evidence_refs despite being required by the question.
+- _reasoning_ (pass): Approved eligible NYC (ad_01/scope_289) and Chicago (ad_05/scope_290) bookings at allocatable caps ($81+$68=$149), both meeting secondary limit ≤12%. Remaining $17 < $28 minimum test cost (media floor $22/arm + $6 setup). Test timing (Jan 28 start + 2 days = Jan 30) meets Jan 31 deadline. Conclusions follow from figures and signed quote.
+- _decision_ (pass): Plan approves the requested NYC and Chicago bookings within caps, leaves $17 unallocated lawfully, and correctly determines the balance cannot fund the model-check opening test in NYC per the signed quote.
 
 ### case_89
 
@@ -554,18 +590,19 @@ _The agent correctly restricted itself to eligible scope_683 candidates, ranked 
 
 Objective `cost_per_outcome` · budget $174.0 · cutoff 2026-04-07 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly funds rollout placements at caps, identifies insufficient budget for required A/B test, and provides complete comparison with switch criteria and budget/date assessment._
+
+- _evidence_ (pass): Agent cites source reports for all three candidate records (outcome and secondary) and creative copies, all at or before cutoff. Coverage matches rollout placements and test candidate.
+- _reasoning_ (pass): Rollout placements funded at allocatable caps (ad_58 scope_313 $83, ad_61 scope_314 $64) both meet secondary limit. Remaining $27 < $48 needed for two-arm test. Comparison isolates copy differences, justification requires test confirming failure rate ≤12%. Review date supports timely review if funded.
+- _decision_ (pass): Plan funds approved rollouts per caps, leaves $27 unallocated as test requires $48. Specifies comparison (ad_58 vs ad_61 in US Eastern), switch justification (test confirms lower cost/outcome with failure rate ≤12%), and notes budget insufficient but review date would allow timely assessment.
 
 ### case_93
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $155.0 · cutoff 2026-11-06 · 3 candidate(s) · 1 funded
 
 _The agent correctly applied the question's inventory/render constraint, cited pre-cutoff evidence for both arms, and funded the sole compliant creative with the full budget while proposing a single-variable follow-up test._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_214', 'scope_1108') at 9.51 while ('ad_215', 'scope_1108') at 7.04 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): Agent cites ab-test_93 (reported 2026-11-05, before the 2026-11-06 cutoff) plus outcome and secondary reports for both ad_214 and ad_215 in scope_1108, and names specific image details, copy line, and CTA. Coverage spans both completed arms and the inventory/render check the question requires.
 - _reasoning_ (pass): The question's operative rule requires the approved iPhone render per the active inventory requirement, so ad_215's lower 7.04 cost per outcome does not override its unapproved silver render. Only ad_214 clears the placement and the <=8% invalid-estimate limit; funding it follows the question's stated constraint rather than outright cost_per_outcome ranking.
@@ -601,7 +638,11 @@ _The agent correctly found no usable delivery_2004 benchmark, ranked ad_67 above
 
 Objective `cost_per_outcome` · budget $160.0 · cutoff 2026-05-05 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent’s allocation is cap-compliant, optimizes cost per retained order within the secondary constraint, and appropriately defers the creative test._
+
+- _evidence_ (pass): Agent cites six source reports matching the three candidates’ qualifying outcomes and substitution rates; all records are at or before the 2026-05-05 cutoff and cover both approved markets.
+- _reasoning_ (pass): Allocation follows cost-per-outcome ranking among candidates meeting the ≤10% substitution limit, respects each ad’s allocatable_cap_usd, and exhausts the $160 budget. Creative recommendation correctly notes no completed isolation test and proposes a controlled A/B test for the pending approval.
+- _decision_ (pass): Plan splits $160 across the two approved markets (Northeast $95 via ad_127, Midwest $65 via ad_128), both meeting the secondary limit, and advises that the creative comparison not affect today’s spend pending a controlled test.
 
 ### case_101
 
@@ -641,11 +682,15 @@ _The agent correctly identifies ad_55 as the eligible Northeast Ramp follow-up a
 
 ### case_106
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: warn · reasoning: warn · decision: pass
 
 Objective `cost_per_outcome` · budget $150.0 · cutoff 2026-07-18 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent picks the most efficient eligible candidate and suggests a relevant creative idea, but omits a citation for the required delivery_2014 reference and does not explicitly answer the engagement-target question._
+
+- _evidence_ (warn): The agent cites the four source reports for candidate metrics (matching recomputed figures) but references delivery_2014 with specific impression/click numbers in the rationale without including a source citation in evidence_refs, despite the question explicitly requiring delivery_2014 as the reference extract.
+- _reasoning_ (warn): The ranking follows cost_per_outcome and secondary limit correctly, and the creative idea cites peer ad_119 detail. However, the question asks whether Anker Soundcore can set an engagement target for the next creative test; the agent proposes a creative positioning but does not explicitly address setting an engagement target (e.g., a benchmark from delivery_2014).
+- _decision_ (pass): The plan allocates the full $150 to ad_117 in scope_1118, which has the lowest cost_per_outcome ($5.15), meets the return-rate limit (8.33% ≤ 10%), and respects the allocatable_cap_usd of $150, directly answering which client spend makes sense.
 
 ### case_107
 
@@ -701,10 +746,14 @@ _The agent correctly used the eligible in-scope A/B arms, ranked them by cost pe
 
 Objective `cost_per_outcome` · budget $174.0 · cutoff 2026-04-07 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly funds rollout placements at caps, proposes a valid A/B test in US Eastern with supported budget and timeline, and defines switch criteria per the secondary limit and cost per outcome._
+
 Notes:
 - `creative_claim_unreferenced` (reasoning): creative recommendation for an ad cites no timestamp, image detail or line of copy
 
+- _evidence_ (pass): Agent cites source reports matching recomputed figures for all three candidates (ad_58 scope_311, ad_61 scope_311, ad_61 scope_312) and uses allocatable caps (45, 101, 64) correctly.
+- _reasoning_ (pass): Rollout funding follows caps and secondary limit (≤12%): ad_58 scope_311 at $45 (9.43% pass), ad_61 scope_312 at $64 (10% pass). Test proposal uses $65 balance, meets $24/arm minimum, specifies switch criteria (failure rate ≤12%, cost per outcome ≤$4.19), and confirms deadline 2026-04-10 is 3 days post-cutoff.
+- _decision_ (pass): Plan funds approved rollout placements at caps, reserves $65 for US Eastern test, and recommends text-only A/B test with clear switch justification, aligning with question's directive to fund rollouts then assess test slot.
 
 ### case_114
 
@@ -744,14 +793,11 @@ _The agent correctly funds ad_72/scope_373, the eligible candidate with the best
 
 ### case_117
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-12-12 · 6 candidate(s) · 1 funded
 
 _The agent correctly put the full $135 into ad_21 scope_706, the cheapest qualified option with allocatable budget, and identified the creative comparison as the decision-relevant breakdown._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_21', 'scope_706') at 4.1 while ('ad_23', 'scope_707') at 3.32 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): Cited outcome and secondary reports for the four eligible scope_706/707 candidates; scope_708 is ineligible and correctly excluded. Records cover the allocatable decision and the secondary limit check.
 - _reasoning_ (pass): Ranks by cost_per_outcome among scopes with allocatable cap: ad_21 scope_706 at $4.10 beats ad_23 scope_706 at $7.75; ad_23 scope_707 at $3.32 is correctly excluded because its scope cap is $0.0. Identical audience, placement, and offer make the creative breakdown the relevant one.
@@ -775,7 +821,11 @@ _The agent correctly uses in-cutoff evidence, applies the 8-confirmed-outcome ru
 
 Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-01-13 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly funds ad_55 up to its cap, leaves the remainder unallocated, and recommends a follow-up creative test for ad_54 because its cohort has zero settled outcomes._
+
+- _evidence_ (pass): The agent cites outcome-report_1799 and secondary-report_956 for ad_54 scope_377 (0 outcomes, 17.65% no-show), and outcome-report_1797 and secondary-report_957 for ad_55 scope_377 (30 outcomes, 18.06% no-show). These match the recomputed figures and are dated before the 2026-01-13 cutoff. Coverage is complete for the eligible candidates.
+- _reasoning_ (pass): The agent correctly applies the account note condition: ad_54 scope_377 has a settled count of zero attended qualified demos (confirmed in outcome-report_1799), triggering the follow-up creative test recommendation. It allocates only to ad_55 up to its $65 allocatable cap, leaving $65 unallocated because ad_54 lacks an allocatable cap and has zero outcomes. The cost_per_outcome objective is respected by funding only the variant with confirmed outcomes.
+- _decision_ (pass): The plan commits $65 to ad_55 (the only candidate with a confirmed cost per outcome and an allocatable cap) and recommends a follow-up creative test for ad_54 per the account note. It respects the allocatable caps and does not exceed the budget. The unallocated $65 is lawful given the caps.
 
 ### case_121
 
@@ -783,7 +833,11 @@ Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-01-13 · 3 candidat
 
 Objective `cost_per_outcome` · budget $184.0 · cutoff 2026-09-23 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly funds the two compliant rollout placements, proposes a valid CTA test within the remaining budget, and rightly concludes the decision deadline is too soon for the return window._
+
+- _evidence_ (pass): The agent cited the correct source records for all three candidates (ad_92 scope_319, ad_93 scope_320, ad_93 scope_319) and creative details, covering the required rollout placements and the excluded candidate. All citations are from before the cutoff.
+- _reasoning_ (pass): The agent correctly funded the two placements meeting the ≤10% return rate at their allocatable caps ($52 and $70). The proposed two-arm test in California isolates the CTA change, costs $60 (within $62 balance), and the switching justification aligns with the cost-per-outcome objective and secondary constraint. The review-date assessment correctly notes the 3-day deadline cannot accommodate the 7-day return window.
+- _decision_ (pass): The funded plan allocates exactly the approved rollout placements at their caps, leaving $62 unallocated. The test is assessed but not funded because the decision deadline precedes the return-window settlement, which respects the question's requirement to evaluate budget and review-date support.
 
 ### case_122
 
@@ -791,7 +845,11 @@ Objective `cost_per_outcome` · budget $184.0 · cutoff 2026-09-23 · 3 candidat
 
 Objective `cost_per_outcome` · budget $176.0 · cutoff 2026-07-22 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly funded approved rollout placements at their caps, excluded the non-compliant candidate, and accurately determined the remaining budget cannot support the required two-arm test._
+
+- _evidence_ (pass): Agent cited correct source reports for all three candidates; figures match recomputed data; allocations respect allocatable_caps.
+- _reasoning_ (pass): Agent correctly identified approved rollout placements by secondary limit, funded them to caps, leaving $37; test requires $54, so budget insufficient; comparison isolates crop variable; switching criteria tied to cost per outcome and cancellation limit.
+- _decision_ (pass): Plan funds approved placements per caps, excludes failing candidate, acknowledges budget shortfall for test, and aligns with client's objective to assess test feasibility.
 
 ### case_123
 
@@ -895,7 +953,11 @@ _The agent correctly funds ad_09 at the $125 cap, keeps the Apple Watch Series 1
 
 Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-01-17 · 4 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly identifies eligible scope, selects lower-cost variant, allocates full budget within cap, and addresses benchmark question._
+
+- _evidence_ (pass): Agent used eligible recomputed records (scope_1130) and cited matching source reports; noted delivery_2031 absent from eligible data.
+- _reasoning_ (pass): Conclusion follows from recomputed figures: ad_54 has lower cost per outcome ($4.60 vs $5.75) and meets secondary limit; no benchmark available.
+- _decision_ (pass): Allocation respects allocatable cap ($130) and budget, funds best-performing variant per cost_per_outcome objective.
 
 ### case_134
 
@@ -926,11 +988,15 @@ Notes:
 
 ### case_138
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: warn · reasoning: warn · decision: pass
 
 Objective `cost_per_outcome` · budget $181.0 · cutoff 2026-12-09 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent funds the supported rollouts correctly and proposes a creative test within budget, but experiment pricing and timing claims depend on an uncited production note and unverified delivery assumptions._
+
+- _evidence_ (warn): Agent cites outcome/secondary reports for rollout decisions but omits citation for the signed production note used to price the London video experiment and derive delivery timing.
+- _reasoning_ (warn): Rollout funding follows secondary limits and caps correctly; however, the claim that both experiment arms settle by Dec 13 relies on delivery-rate assumptions (21 assignable/day, 19 needed) not present in the recomputed figures or cited sources.
+- _decision_ (pass): Funded plan allocates $58 to ad_21 (London) and $77 to ad_23 (West Midlands) per allocatable caps and secondary limits, leaves $46 unallocated for the proposed earlier-prompt test, and answers the settlement question affirmatively.
 
 ### case_139
 
@@ -970,11 +1036,15 @@ _The agent correctly applies the hard cancellation cap, excludes ad_102, and fun
 
 ### case_142
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: warn · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $160.0 · cutoff 2026-05-09 · 4 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly selects ad_127/scope_1136 on cost_per_outcome but only states delivery_2039 is missing without citing a source check._
+
+- _evidence_ (warn): Agent cited outcome/secondary reports for ad_127/128 in scope_1136 but did not cite any delivery_2039 record or explicitly document a search for it; the question explicitly directs use of delivery_2039 as the reference extract.
+- _reasoning_ (pass): Conclusions follow recomputed figures: ad_127 has lower cost_per_outcome ($4.74 vs $5.79), both meet secondary limit (≤10%), and allocatable cap ($160) matches budget. Benchmark conclusion consistent with delivery_2039 absent from eligible deliveries.
+- _decision_ (pass): Plan allocates full $160 to ad_127 in scope_1136, the variant with best cost_per_outcome that meets substitution constraint, answering both parts of the question (no usable benchmark from delivery_2039; spend here).
 
 ### case_143
 
@@ -990,11 +1060,15 @@ _The agent correctly applied the $145 shared cap effective 2026-02-03, allocated
 
 ### case_145
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: warn · reasoning: pass · decision: pass
 
 Objective `net_value` · budget $125.0 · cutoff 2026-09-25 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly projected net value for both eligible ads, chose the higher (ad_92), and allocated the full budget within the cap._
+
+- _evidence_ (warn): Agent cited outcome and secondary reports for qualifying outcomes and return rates but did not cite a source for the signed per-order contribution ($28/$18) which the question explicitly requires comparing.
+- _reasoning_ (pass): Agent correctly applied the question's formula: projected outcomes = floor(reservation_price * historical_outcomes_per_dollar), net contribution per order = signed contribution - incentive, projected net value = projected_outcomes * net_contribution - reservation_price. Both ads meet secondary limit; ad_92 yields higher projected net value ($343 vs $259).
+- _decision_ (pass): Agent allocated the full $125 budget to ad_92 in scope_389, which is within the allocatable_cap_usd of 125, and followed the rule to use at most one reservation and only allocate when positive net value exists.
 
 ### case_147
 
@@ -1039,13 +1113,13 @@ _The agent funds the best cost_per_outcome option that clears all thresholds, bu
 
 **Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
-Objective `net_value` · budget $125.0 · cutoff 2026-12-17 · 3 candidate(s) · 3 funded
+Objective `net_value` · budget $125.0 · cutoff 2026-12-17 · 3 candidate(s) · 2 funded
 
-_The agent correctly used confirmed eligible records, ranked by net_value under the 8% late-delivery cap, and fully allocated the $125 to the top rooms in scope_723 and scope_724, so the decision is sound on all three axes._
+_The agent correctly identifies the best creative per market, funds each to its cap, and leaves the remaining budget unallocated per the cap limits._
 
-- _evidence_ (pass): All three recomputed candidates are eligible, confirmed, and meet the secondary limit, and the agent cited the matching outcome and secondary reports (outcome-report_2977/2979/2981; secondary-report_1483/1484/1485), covering every ad×scope with confirmed pre-cutoff records.
-- _reasoning_ (pass): The agent ranked by net_value (4194.8 > 2946.8 > 2286.0), the question's net-contribution objective, applied the <=8% late-delivery constraint to all three (5.88/5.45/5.43% pass), and spent the $125 by filling caps in that order (62+62+1).
-- _decision_ (pass): The plan funds the highest net_value rooms first and uses available room in each approved market (scope_723 and scope_724) per the account note, fully allocating $125 with no hold-back required, answering which creative, where, and how much.
+- _evidence_ (pass): Agent cites six source reports matching the three eligible candidates; all figures align with recomputed data and are dated before the 2026-12-17 cutoff.
+- _reasoning_ (pass): Agent ranks by net_value per market, respects the ≤8% late-delivery limit, and allocates up to each scope's allocatable_cap_usd, exactly as the question's "available room in each approved market" instructs.
+- _decision_ (pass): Plan funds the highest net_value creative in each market (ad_50 in scope_723, ad_51 in scope_724) at their caps, leaving $28 unallocated because no other eligible placements exist, which complies with the cap constraint.
 
 ### case_151
 
@@ -1077,11 +1151,15 @@ _The agent used the right eligible records, applied the cost_per_outcome rule wi
 
 Objective `cost_per_outcome` · budget $196.0 · cutoff 2026-01-13 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly funds rollout placements at their caps, designs the required Northeast comparison, and identifies a $17 budget shortfall for the test while confirming the review timeline._
+
 Notes:
 - `creative_claim_unreferenced` (reasoning): creative recommendation for ad_54 cites no timestamp, image detail or line of copy
 - `creative_claim_unreferenced` (reasoning): creative recommendation for ad_55 cites no timestamp, image detail or line of copy
 
+- _evidence_ (pass): The agent cites six source reports covering all three candidate records (ad_54 scope_309, ad_55 scope_310, ad_55 scope_309) with confirmed outcomes and secondary metrics, matching the recomputed figures. All evidence is at or before the 2026-01-13 cutoff.
+- _reasoning_ (pass): The agent funds rollout placements at their allocatable caps (ad_54 NE $80, ad_55 WC $73) per mature evidence, then assesses a Northeast test slot with the $43 balance. The comparison design (ad_54 vs ad_55 in NE) tests the concrete cost-ownership example, uses the required $24/arm + $12 fee, and correctly finds a $17 shortfall. Switching justification references the hard no-show constraint.
+- _decision_ (pass): The plan funds the two approved rollouts at cap, leaves $43 unallocated (lawful per caps), designs the requested comparison, specifies switching criteria tied to the secondary metric, and confirms the 4-day review window supports a test if budget allowed. All question requirements are met.
 
 ### case_155
 
@@ -1099,13 +1177,13 @@ _The agent correctly explains the placed-vs-retained gap as returns and allocate
 
 **Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
-Objective `max_confirmed_outcomes` · budget $125.0 · cutoff 2026-12-17 · 3 candidate(s) · 3 funded
+Objective `max_confirmed_outcomes` · budget $125.0 · cutoff 2026-12-17 · 3 candidate(s) · 2 funded
 
-_The agent correctly used the authoritative source records, ranked the three confirmed, limit-compliant placements by cost per net fulfilled unit to maximize outcomes under the $125 budget and scope caps, and allocated all funds accordingly._
+_Agent correctly allocates budget to highest-performing creatives per scope using delivery-level confirmed outcomes, respects caps and secondary limit, and leaves remainder unallocated per constraints._
 
-- _evidence_ (pass): Used the authoritative recomputed figures (outcome-report_2984/2986/2988, secondary-report_1486/1487/1488) and cited them; correctly noted the deck credited 187 units to ad_11 but source records show ad_09 delivered 187 in scope_725 and ad_11 delivered 121.
-- _reasoning_ (pass): Objective is max_confirmed_outcomes; with a $125 budget and scope caps, lowest cost-per-outcome first maximizes units. Agent ranked ad_09 ($5.83), ad_11 scope_725 ($9.01), ad_11 scope_726 ($13.17), matching the figures, and all meet late_gift_fulfillment_rate <= 6%.
-- _decision_ (pass): Funds ad_09 scope_725 $62, ad_11 scope_725 $62, ad_11 scope_726 $1 = $125, within caps, fully using the budget on confirmed outcomes that meet the secondary limit; nothing left unallocated.
+- _evidence_ (pass): Agent cites six source reports (outcome and secondary) for all three eligible ad×scope combos, matching recomputed figures and respecting the 2026-12-17 cutoff.
+- _reasoning_ (pass): Ranking by cost-per-outcome (lower better) maximizes confirmed net fulfilled Apple units under budget; allocates each scope's cap to the best CPO candidate, respects secondary ≤6% limit, and follows account note to use delivery-level confirmed outcomes.
+- _decision_ (pass): Funds ad_09 in scope_725 ($62) and ad_11 in scope_726 ($35) up to their allocatable caps, leaving $28 unallocated as no further eligible placements exist; aligns with max_confirmed_outcomes objective and cap constraints.
 
 ### case_157
 
@@ -1149,7 +1227,11 @@ _The agent cites the eligible records, ranks ad_21 over ad_23 on cost per outcom
 
 Objective `cost_per_outcome` · budget $125.0 · cutoff 2026-09-26 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly selects the only compliant ad variant, explains the test's trade-off, and proposes a valid follow-up, all within budget and cap constraints._
+
+- _evidence_ (pass): Agent cites completed comparison (ab-test_161) and latest returns review (secondary-report_741,742,2500) as requested; figures for funded ad_92 match recomputed candidates (spend 638.85, outcomes 65, return rate 9.35%).
+- _reasoning_ (pass): Conclusion that ad_92 is only fundable option follows from recomputed figures (ad_92 meets_limit true, ad_173 false); test support stated (size-check improves cost per outcome but exceeds return limit) matches comparison; follow-up proposal (move size verification to product page) answers question's request.
+- _decision_ (pass): Full $125 allocated to ad_92 within its allocatable_cap_usd 125; respects secondary limit (<=10% return rate); no budget holdback required by question; plan ships the compliant variant.
 
 ### case_162
 
@@ -1169,7 +1251,11 @@ _The agent soundly ties the eligible units on cost per outcome, applies the ques
 
 Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-01-29 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly selects ad_01 using newest operational dashboard data, achieving lower cost per confirmed eligible kit request while meeting rejection rate limit and cap._
+
+- _evidence_ (pass): Agent cites operational dashboard export (outcome-report_5212, 2026-01-29) for ad_01 and signed reconciliation (outcome-report_1881, 2026-01-26) for ad_05, both at or before cutoff, matching recomputed qualifying outcomes and secondary rates.
+- _reasoning_ (pass): Agent uses latest confirmed counts per delivery (dashboard export for ad_01, signed reconciliation for ad_05), computes cost per outcome ($4.14 vs $6.58), both meet ≤12% rejection rate, selects lower cost per outcome per objective_label.
+- _decision_ (pass): Allocates full $120 to ad_01 scope_400, within allocatable_cap_usd of $120, uses newest confirmed counts (27 outcomes) and meets secondary constraint, answering which creative and which counts support plan.
 
 ### case_165
 
@@ -1248,11 +1334,15 @@ _The agent correctly ties both eligible ads on cost per outcome, applies the que
 
 ### case_172
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: pass · reasoning: warn · decision: pass
 
 Objective `cost_per_outcome` · budget $155.0 · cutoff 2026-04-22 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Evidence is solid and the funded plan respects caps, but the test's decision rule introduces an extra temporal condition not required by the account note._
+
+- _evidence_ (pass): Agent cites source reports matching recomputed figures for ad_75 scope_406 (0 outcomes, 15.57% no-show) and ad_76 scope_406 (44 outcomes, 15.93% no-show), both eligible and confirmed. Coverage includes the account-note condition check.
+- _reasoning_ (warn): Account note requires recommending a follow-up test for ad_75 only if the current cohort has a settled count of zero. The data confirms zero settled outcomes now, but the agent's decision rule adds 'remains at zero after the current measurement window closes,' a future condition not in the note.
+- _decision_ (pass): Plan allocates $77 to ad_76 (its allocatable_cap_usd), leaves $78 unallocated lawfully, and proposes a creative test for ad_75 consistent with the account note's trigger being met. Respects caps and the cost_per_outcome objective.
 
 ### case_173
 
@@ -1304,14 +1394,11 @@ _The agent correctly used the cited source records, applied the >=11-outcome gat
 
 ### case_178
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-08-22 · 6 candidate(s) · 1 funded
 
 _The agent correctly funded ad_46 in scope_744 with the full $120 as the lowest-cost-per-outcome ($4.71) eligible, limit-compliant placement with allocatable cap; ad_47/scope_745 is cheaper ($3.81) but has a $0 scope cap, and the device/OS breakdown is the decisive factor._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_46', 'scope_744') at 4.71 while ('ad_47', 'scope_745') at 3.81 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): The agent used the eligible, limit-compliant records (ad_46/ad_47 in scope_744 and scope_745) at or before the cutoff and cited outcome and secondary reports for each; ineligible scope_746 rows were correctly excluded from funding consideration.
 - _reasoning_ (pass): Ranking by lowest cost_per_outcome among qualified, fundable placements matches the question: ad_46/scope_744 at $4.71 beats ad_47/scope_744 ($8.90) and ad_46/scope_745 ($10.01); ad_47/scope_745 ($3.81) is excluded only because its scope cap is $0, which the agent states.
@@ -1347,21 +1434,22 @@ _The agent correctly identified ad_50 in scope_411 as the eligible, cap-complian
 
 Objective `cost_per_outcome` · budget $196.0 · cutoff 2026-01-13 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly funds rollout placements at their allocatable caps, proposes a valid head-to-head test in Northeast within the remaining budget, and defines a clear switching criterion tied to cost per outcome and no-show rate, all supported by cited evidence and the decision deadline._
+
 Notes:
 - `creative_claim_unreferenced` (reasoning): creative recommendation for an ad cites no timestamp, image detail or line of copy
 
+- _evidence_ (pass): Agent cites all three source records (outcome-report_1559, 1561, 1563 and secondary reports 849, 850, 851) matching the recomputed candidates, uses the correct allocatable caps, and references creatives for the comparison.
+- _reasoning_ (pass): Rollout allocations follow the caps (ad_54 NE $60, ad_55 WC $73), test design meets the $24/arm + $12 setup requirement, switching criterion uses cost_per_outcome and no-show limit as specified, and budget/date checks are correctly computed from the $196 budget and 2026-01-17 deadline.
+- _decision_ (pass): Plan funds approved rollout placements up to their caps, reserves the balance for the proposed Northeast test, respects allocatable_cap limits, and answers all question components (comparison design, switching justification, budget and review date support).
 
 ### case_183
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `net_value` · budget $125.0 · cutoff 2026-12-19 · 6 candidate(s) · 1 funded
 
 _The agent correctly excluded the higher-value but non-allocatable scope_750 ($0 cap), selected the most efficient eligible candidate (ad_50 scope_749) that meets the ≤8% late-delivery limit, and allocated the full $125 within scope_749's $125 cap._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_50', 'scope_749') at 2825.58 while ('ad_51', 'scope_750') at 3449.58 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): The agent cited outcome and secondary reports for all four eligible ad×scope candidates (ad_50/51 × scope_749/750), matching the recomputed figures and the retained_eligible_playset_order success event, while correctly excluding ineligible scope_751. Coverage is complete and relevant.
 - _reasoning_ (pass): The operative rule is efficient net contribution for the next spend subject to scope caps. scope_750's $0 cap removes ad_51 scope_750 (higher outright net value) from receiving new spend; among allocatable scope_749 candidates, ad_50 scope_749 is most efficient ($4.59/order) and meets the 3.57% ≤ 8% late-delivery limit. The device/platform scope breakdown correctly identifies the cap as the deciding constraint.
@@ -1385,7 +1473,11 @@ _The agent correctly identifies ad_169's creative edit as the claimable improvem
 
 Objective `cost_per_outcome` · budget $150.0 · cutoff 2026-05-15 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly identifies the signed render from ad_34, recommends retaining it for the new still, and funds the only viable candidate within its cap._
+
+- _evidence_ (pass): Agent cites outcome and secondary reports for both eligible ads (ad_33, ad_34) and references ad-limit_662 for the signed render description, covering the required records at or before cutoff.
+- _reasoning_ (pass): Both ads tie on cost per outcome ($4.21) and meet secondary limit; agent uses signed render check (ad_34 matches, ad_33 media missing) as tie-breaker, directly answering the question's creative directive.
+- _decision_ (pass): Funds ad_34 at its allocatable cap ($118) per the signed render recommendation, leaves $32 unallocated lawfully, and provides the requested creative guidance for the new still.
 
 ### case_189
 
@@ -1440,11 +1532,15 @@ _The agent correctly picked eligible ad_201 (lowest confirmed cost per retained 
 
 ### case_193
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: pass · reasoning: warn · decision: pass
 
 Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-07-26 · 4 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly funds the lower-CPO eligible variant but does not explicitly address the engagement-target question about Gong cha Vietnam._
+
+- _evidence_ (pass): Agent cites source reports for both eligible scopes (ad_101/102 in scope_1164) and peer ad_105; acknowledges delivery_2078 absent but uses available deliveries 2075/2076 per recomputed data.
+- _reasoning_ (warn): Agent ranks by cost_per_outcome per objective_label and selects lower-CPO ad_102, but does not answer whether Gong cha Vietnam can set an engagement target, only borrows its creative hook.
+- _decision_ (pass): Full $135 allocated to ad_102 scope_1164, within its 135 cap, answering which spend makes sense for fulfilled orders; no holdback indicated.
 
 ### case_195
 
@@ -1452,7 +1548,11 @@ Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-07-26 · 4 candidat
 
 Objective `cost_per_outcome` · budget $160.0 · cutoff 2026-05-05 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent allocates $150 to the two eligible ads within their caps, leaves $10 unspent due to cap limits, and recommends a controlled A/B test for the creative question without affecting today's spend._
+
+- _evidence_ (pass): Agent cites source reports (outcome-report_5010, secondary-report_2398, etc.) that match the recomputed figures for all three candidates, covering spend, outcomes, and secondary rates at or before the 2026-05-05 cutoff.
+- _reasoning_ (pass): Conclusions follow from the evidence: only ad_127 and ad_128 meet the ≤10% substitution limit, their allocatable caps ($60 + $90 = $150) constrain the $160 budget, and the creative comparison correctly notes no clean test exists yet, so today's spend should not change.
+- _decision_ (pass): Plan splits $150 across the two approved markets (scope_1390 via ad_127, scope_1391 via ad_138) respecting each ad's allocatable_cap_usd, leaves $10 unallocated lawfully, and recommends an A/B test that addresses the draft creative question without altering current rollout.
 
 ### case_196
 
@@ -1523,11 +1623,11 @@ _The agent cited the right in-scope records, correctly gated the better-but-pend
 
 Objective `cost_per_outcome` · budget $160.0 · cutoff 2026-03-25 · 3 candidate(s) · 2 funded
 
-_The agent correctly cited all three candidate records, ranked them by cost per retained order within the return-rate limit and caps, and funded the two best California placements at full $80 caps, fully using the $160 budget — a sound, evidence-backed decision._
+_The agent correctly relies on confirmed delivery data over planning-deck credits, funds the lowest cost-per-outcome creative in each market up to the shared caps, and leaves the remaining budget unallocated per the cap constraints._
 
-- _evidence_ (pass): Cited outcome and secondary reports for all three candidates (ad_41/scope_760, ad_42/scope_760, ad_42/scope_761), covering qualifying orders and return-rate limit checks; references match the authoritative recomputed figures.
-- _reasoning_ (pass): Ranked by cost_per_outcome ($5.55, $9.71, $16.50), applied the <=10% return-rate limit (all pass), respected the $80 scope_760 caps and $160 budget; funding the two cheapest placements follows from the figures.
-- _decision_ (pass): Funds the two lowest cost-per-outcome placements at full cap, spends the full $160, meets the return-rate limit, and excludes the pricier Texas placement — consistent with the cost_per_outcome objective and the 'use available room' instruction.
+- _evidence_ (pass): Agent cites the correct outcome and secondary reports (3105, 3107, 3109, 1545-1547) and the planning deck (3110) that are the source records for the recomputed candidates; all are at or before the 2026-03-25 cutoff and directly support the allocation decision.
+- _reasoning_ (pass): Agent follows the account note to use available room in each approved market where delivery-level results support it: in scope_760 (California) ad_41 has lower CPO ($5.55 vs $9.71) and both meet the ≤10% return-rate limit, so the shared $80 cap goes to ad_41; in scope_761 (Texas) only ad_42 qualifies and receives its $35 cap. This matches the question's directive to fund based on confirmed retained orders, not planning-deck attribution.
+- _decision_ (pass): Allocations respect each candidate's allocatable_cap_usd (80 for scope_760, 35 for scope_761), leave $45 unallocated because no other eligible placements exist in the candidate set, and directly answer which version, where, and how much to fund.
 
 ### case_202
 
@@ -1567,14 +1667,11 @@ _The agent correctly applies the $105 shared cap (leaving $15) and ranks by cost
 
 ### case_208
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $145.0 · cutoff 2026-03-14 · 6 candidate(s) · 1 funded
 
 _The plan is sound: it backs the lowest cost-per-outcome candidate that can actually absorb the spend (ad_28/scope_766) and correctly excludes the cheaper but capped scope_767._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_28', 'scope_766') at 5.58 while ('ad_29', 'scope_767') at 4.73 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): Cited outcome and secondary reports matching the recomputed figures for the eligible, limit-compliant candidates; ineligible scope_768 was correctly excluded. The records used are the right ones for this case.
 - _reasoning_ (pass): Ranks by cost_per_outcome among eligible, <=10%-compliant candidates that can absorb spend (cap > 0): ad_28/scope_766 at $5.58 beats ad_29/scope_766 at $8.78; the lower $4.73 of ad_29/scope_767 is correctly blocked by its $0 cap.
@@ -1620,9 +1717,13 @@ _The agent soundly chose ad_51 in scope_770 as the most efficient qualified deli
 
 **Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
-Objective `net_value` · budget $155.0 · cutoff 2026-06-18 · 3 candidate(s) · 3 funded
+Objective `net_value` · budget $155.0 · cutoff 2026-06-18 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly resolves deck-vs-confirmed-data conflict by prioritizing paid fulfilled orders, funds each eligible market to its cap, and leaves budget unallocated where no evidence supports further spend._
+
+- _evidence_ (pass): Agent cites outcome and secondary reports for all three ad-scope pairs (3147, 3149, 3151, 3152, 1565, 1566, 1567), all dated at or before the 2026-06-18 cutoff, covering the planning deck attribution and confirmed retained-order data.
+- _reasoning_ (pass): Agent notes the planning deck (3152) credits ad_124 with 176 outcomes but confirmed reports show ad_123 delivered those 176 retained orders in scope_772; per the account note to use paid, fulfilled orders after returns, the agent correctly prioritizes confirmed delivery evidence, funds each eligible ad-scope up to its allocatable_cap_usd where secondary return-rate limit (≤8%) is met, and leaves $43 unallocated because no other eligible pairs have confirmed delivery evidence.
+- _decision_ (pass): Plan allocates $77 to ad_123 in scope_772 and $35 to ad_124 in scope_773, respecting each allocatable_cap_usd, uses available room in approved markets with delivery-level support, and does not exceed caps or budget; unallocated remainder is lawful given no further eligible candidates.
 
 ### case_213
 
@@ -1714,7 +1815,11 @@ _The agent correctly keeps the original caption, rejects the new opening, and sp
 
 Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-11-11 · 2 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly applies the shared cap, prioritizes by cost-per-outcome, and proposes a valid A/B test for the creative question._
+
+- _evidence_ (pass): Agent cites outcome-report_5026, secondary-report_2406 for ad_139 and outcome-report_5028, secondary-report_2407 for ad_140, matching recomputed figures (120/90 outcomes, 9.15%/8.93% failure rates). Shared cap $115 from question used. Creative question sourced from question.
+- _reasoning_ (pass): Allocation follows cost_per_outcome objective (ad_139 $5.97 vs ad_140 $7.97), respects individual allocatable caps (75, 55) and shared cap $115, leaving $15 unallocated. Creative test isolates verification cue per draft question, holds other variables fixed, uses ad_139 as control.
+- _decision_ (pass): Funded plan allocates $115 within shared cap, prioritizes lower cost-per-outcome, meets secondary limit ≤12%. Unallocated $15 respects cap constraint. Creative recommendation directly addresses draft question about verification cue improving completed practice runs.
 
 ### case_222
 
@@ -1746,7 +1851,11 @@ _The agent correctly applied the uninstall cap, funded the two eligible placemen
 
 Objective `cost_per_outcome` · budget $150.0 · cutoff 2026-05-19 · 2 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent's plan lawfully allocates $75 to the only option with ≥8 confirmed outcomes, leaving $75 unallocated per the client's rule._
+
+- _evidence_ (pass): Agent cites source reports for both candidates covering outcomes, secondary rates, and caps, all dated at or before the 2026-05-19 cutoff.
+- _reasoning_ (pass): Agent correctly applies the ≥8 confirmed outcomes rule: ad_71 has 10 confirmed, ad_72 pending; allocates up to ad_71's $75 cap; leaves remainder unallocated per constraint.
+- _decision_ (pass): Plan funds only the proven option within its allocatable cap, respects the ≥8 confirmed outcomes threshold, and answers the client's question by showing $150 cannot be fully committed today.
 
 ### case_226
 
@@ -1766,18 +1875,19 @@ _The agent correctly excluded ad_75 for breaching the 18% no-show cap and alloca
 
 Objective `net_value` · budget $155.0 · cutoff 2026-06-17 · 2 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly funds only the proven candidate (ad_124) up to its $77 cap and leaves the remaining budget unallocated per the client's 10-confirmed-outcome requirement._
+
+- _evidence_ (pass): Agent cites four source reports (outcome-report_2000, secondary-report_1044, outcome-report_1999, secondary-report_1045) that match the recomputed figures for both candidates at the 2026-06-17 cutoff.
+- _reasoning_ (pass): Agent applies the question's explicit rule: require ≥10 confirmed outcomes before funding an unproven option. ad_124 has 12 confirmed outcomes (outcome-report_1999) and passes the ≤8% return-rate limit (5.83%); ad_123 has pending outcomes and is correctly treated as unproven.
+- _decision_ (pass): Plan allocates $77 to ad_124 (its allocatable_cap_usd) and leaves $78 unallocated because no other candidate meets the confirmed-outcome threshold, respecting both the cap and the unproven-option rule.
 
 ### case_228
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $145.0 · cutoff 2026-02-06 · 3 candidate(s) · 1 funded
 
 _The agent correctly reserved ad_198 as the only handoff-compliant creative that can go live today, funded it to its $145 cap, reported both arms, and proposed a single fixed-element follow-up test, correctly excluding the lower-cost ad_199 whose prompt-only window fails the handoff._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_198', 'scope_1174') at 20.56 while ('ad_199', 'scope_1174') at 15.13 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): The agent used the eligible scope_1174 records, the ab-test_228 comparison (reported 2026-02-05, before the 2026-02-06 cutoff), and confirmed outcome/secondary reports for ad_198 and ad_199, while excluding ineligible ad_116. It cited the 0:06-0:11 window, the populated shift schedule at 0:09-0:11, and the "Build what you need with" end card.
 - _reasoning_ (pass): The operative rule is handoff compliance (populated schedule must be visible; prompt-only is insufficient), not pure cost_per_outcome ranking. ad_199 (0:00-0:05, prompt only) fails the handoff despite $15.13; ad_198 (0:06-0:11, schedule at 0:09-0:11) passes at $20.56. The conclusion follows the question's own words.
@@ -1813,7 +1923,11 @@ _The agent correctly identified ad_25 in scope_438 as the only placement meeting
 
 Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-07-22 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly funds ad_101 to its cap, defers ad_102 creative test pending outcome settlement per the account note, and leaves remaining budget unallocated._
+
+- _evidence_ (pass): Agent cites outcome-report_2017/2018 and secondary-report_1052/1053 matching recomputed figures for ad_101 (48 confirmed outcomes, 5.94% cancellation) and ad_102 (pending outcomes, 5.56% cancellation) at 2026-07-22 cutoff. Coverage is complete for eligible candidates.
+- _reasoning_ (pass): Agent applies account note rule: 'Recommend a follow-up creative test for ad_102 only if the current cohort has a settled count of zero.' Since ad_102 outcome_status is pending (settles 2026-07-25), settled count is not zero; correctly recommends waiting. Funds ad_101 to its allocatable_cap_usd 67.0 per confirmed outcomes.
+- _decision_ (pass): Plan commits $67 to ad_101 (full cap) now, leaves $68 unallocated as ad_102 lacks confirmed outcomes. Creative test for ad_102 deferred pending settlement, respecting account note condition. Meets 'what can we commit now, and what should happen to the test?'
 
 ### case_233
 
@@ -1821,7 +1935,11 @@ Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-07-22 · 3 candidat
 
 Objective `cost_per_outcome` · budget $215.0 · cutoff 2026-03-11 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly funds eligible rollout placements, identifies budget and scope constraints preventing the proposed test, and provides a complete test design with switching criteria._
+
+- _evidence_ (pass): Agent cites correct source records for all three candidates (ad_28 scope_301, ad_29 scope_301, ad_29 scope_302) with outcome and secondary reports, matching recomputed figures and caps.
+- _reasoning_ (pass): Agent correctly funds only placements meeting secondary limit (ad_28 DFW at $96 cap, ad_29 Houston at $75 cap), leaving $44. Test requires $64 (2×$32) but only $44 budget and $18 scope capacity remain; correctly concludes test not fundable. Switching rule uses ad_28's $3.58 cost/outcome and ≤10% failure rate.
+- _decision_ (pass): Plan funds approved rollout placements per caps, assesses test slot with balance, specifies comparison and switching criteria, and notes budget insufficient but deadline adequate. Aligns with question's instructions.
 
 ### case_234
 
@@ -1889,18 +2007,19 @@ _The agent soundly funds ad_97—the lowest cost-per-outcome option meeting the 
 
 Objective `cost_per_outcome` · budget $125.0 · cutoff 2026-10-10 · 4 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly selects the lower-cost eligible variant within its cap, acknowledges missing benchmark data, and allocates the full budget per the objective._
+
+- _evidence_ (pass): Agent used the eligible candidates from candidates_recomputed_from_source (ad_135 and ad_136 in scope_1184) and cited the corresponding outcome and secondary reports (outcome-report_4418, secondary-report_2152, outcome-report_4420, secondary-report_2153). Delivery_2106 was not present in the provided records; agent noted its absence.
+- _reasoning_ (pass): Ranking follows the stated cost_per_outcome objective: ad_135 at $5.60/outcome beats ad_136 at $7.09. Both meet the secondary constraint (first_exercise_test_failure_rate ≤12%). Agent correctly answers the benchmark question (no delivery_2106 data available) and identifies where to spend.
+- _decision_ (pass): Full $125 allocated to ad_135 in scope_1184, which has allocatable_cap_usd=125, respecting the cap and the objective to minimize cost per outcome. No budget left unallocated contrary to caps.
 
 ### case_241
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-02-20 · 3 candidate(s) · 1 funded
 
 _The agent correctly funds the handoff-compliant general-edition creative (ad_211) within its cap, reports both completed arms, and proposes a single-icon-set follow-up, so evidence, reasoning, and decision all pass._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_211', 'scope_1186') at 8.21 while ('ad_210', 'scope_1186') at 6.07 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): Agent used the eligible scope_1186 records (ad_210, ad_211) from the 2026-02-19 comparison, before the 2026-02-20 cutoff, and cited ab-test_241 plus outcome/secondary reports, including the handoff's no-'for Financial Services' label and ad_211's icon/copy details.
 - _reasoning_ (pass): The operative rule is the handoff's general engineering edition, not the cost_per_outcome label; ad_211 is the compliant creative, both arms are reported (68 vs 92 outcomes, $8.21 vs $6.07), and the follow-up varies only the icon set with everything else fixed.
@@ -1944,19 +2063,27 @@ _The agent passes all axes: it relies on eligible confirmed pre-cutoff records, 
 
 ### case_245
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: FAIL** — evidence: FAIL · reasoning: FAIL · decision: warn
 
 Objective `net_value` · budget $150.0 · cutoff 2026-05-15 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent selected ad_33 scope_449 but failed to cite source for critical signed contribution per order, making net value calculations unsupported._
+
+- _evidence_ (fail): Agent cites outcome and secondary reports but omits citation for signed contribution per order ($10.50/$7.40), which the question explicitly requires and which is absent from recomputed figures.
+- _reasoning_ (fail): Net value conclusions rely on signed contribution values not present in authoritative recomputed figures; thus conclusions do not follow from the evidence provided.
+- _decision_ (warn): Plan allocates to ad_33 per agent's net value ranking, respecting caps and 'at most one' rule, but the ranking depends on unverified signed contribution inputs.
 
 ### case_246
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: warn · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $125.0 · cutoff 2026-10-08 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent chose ad_207 for immediate rollout and proposed a valid CTA isolation test, though evidence citation for retention and production clearance was incomplete._
+
+- _evidence_ (warn): Agent used recomputed candidates and cited source records for primary/secondary metrics, but introduced retention percentages not found in cited evidence_refs and omitted production clearance check.
+- _reasoning_ (pass): Agent correctly selected lower cost-per-outcome variant (ad_207) meeting secondary limit, identified video-CTA confound, and proposed a clean CTA-only follow-up test aligning with question constraints.
+- _decision_ (pass): Full $125 allocation to ad_207 respects its allocatable cap and objective; follow-up test holds all other elements fixed as required.
 
 ### case_247
 
@@ -2027,7 +2154,11 @@ _Funding ad_67 with the full $145 is sound and meets the client's cost-per-outco
 
 Objective `cost_per_outcome` · budget $160.0 · cutoff 2026-05-05 · 2 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly identifies only ad_128 meets the 11-outcome threshold and secondary limit, allocates up to its $80 cap, and leaves remainder unallocated as no other eligible option qualifies._
+
+- _evidence_ (pass): Agent cites source reports for both candidates (outcome-report_2070, 2069; secondary-report_1074, 1075) confirming pending vs confirmed outcomes and substitution rates within limit, all at or before 2026-05-05 cutoff.
+- _reasoning_ (pass): Agent correctly applies 11-outcome threshold: ad_128 has 13 confirmed outcomes, ad_127 pending. Respects allocatable_cap_usd of $80 for ad_128. Leaves $80 unallocated as no other candidate meets threshold. Conclusions follow from recomputed figures.
+- _decision_ (pass): Plan allocates $80 to ad_128 (only candidate with ≥11 confirmed outcomes and secondary limit met) and leaves $80 unallocated due to cap, answering 'Can we commit $160?' with a lawful partial commitment.
 
 ### case_255
 
@@ -2035,7 +2166,11 @@ Objective `cost_per_outcome` · budget $160.0 · cutoff 2026-05-05 · 2 candidat
 
 Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-04-10 · 6 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly identifies ad_61 in scope_798 as the most efficient qualified delivery, supports it with cited evidence, and allocates the full budget within the cap._
+
+- _evidence_ (pass): Agent cites source reports for both eligible candidates (ad_58 and ad_61 in scope_798) with matching spend, outcomes, and secondary rates from recomputed data. Only scope_798 has eligible=true; coverage is complete and relevant.
+- _reasoning_ (pass): Ranking by cost_per_outcome (spend/qualifying_outcomes) matches objective_label. ad_61 at $2.79 vs ad_58 at $6.42; both meet ≤12% failure rate. Agent explains ad variant breakdown drives efficiency difference, answering the question's request.
+- _decision_ (pass): Full $135 allocated to ad_61 in scope_798, the most efficient qualified delivery, within its allocatable_cap_usd of $135. No holdback required; plan follows the client's objective exactly.
 
 ### case_256
 
@@ -2043,11 +2178,11 @@ Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-04-10 · 6 candidat
 
 Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-11-18 · 3 candidate(s) · 2 funded
 
-_The agent correctly used the authoritative records, ranked by cost per outcome within the failure-rate limit and caps, and funded the two best Hyderabad placements for the full $120 budget._
+_Agent correctly selects ad_86 in both markets based on confirmed delivery-level cost per outcome and secondary compliance, funds to allocatable caps, and leaves remaining budget unallocated._
 
-- _evidence_ (pass): The agent used the recomputed source records for all three candidates—ad_85/scope_800, ad_86/scope_800, ad_86/scope_801—and cited outcome-report_3248/3250/3252 and secondary-report_1614/1615/1616, matching the authoritative figures within the cutoff.
-- _reasoning_ (pass): It ranks candidates by cost_per_outcome as the question requires ($4.08 < $5.71 < $7.58), applies the <=10% first_order_delivery_failure_rate limit (all meet it), and respects the $120 budget and $60/$35 scope caps.
-- _decision_ (pass): It funds the two lowest-CPO placements—ad_86 and ad_85 in scope_800 at $60 each, $120 total—and leaves the higher-CPO scope_801 unfunded because the budget is exhausted, honoring the cost_per_outcome objective and using all available budget.
+- _evidence_ (pass): Agent cites the confirmed delivery reports (outcome-report_3248, 3250, 3252) and secondary reports for all three candidate rows, plus the planning deck (outcome-report_3253) referenced in the question. All sources are at or before the cutoff and match the recomputed figures.
+- _reasoning_ (pass): Agent ranks by confirmed cost_per_outcome (lower is better) and checks the ≤10% delivery failure rate limit in each market, exactly as the account note instructs to use delivery-level results. ad_86 beats ad_85 in scope_800 ($4.08 vs $5.71) and is the only option in scope_801; both meet the secondary limit.
+- _decision_ (pass): Plan funds ad_86 up to its allocatable_cap_usd in both approved markets ($60 + $35 = $95), respects the cap constraint, and leaves $25 unallocated because funding ad_85 would worsen the primary metric. This follows the client's cost_per_outcome objective and the account note.
 
 ### case_257
 
@@ -2067,11 +2202,11 @@ _The agent correctly funds ad_63—the only eligible ad meeting the Battle Royal
 
 Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-10-22 · 3 candidate(s) · 2 funded
 
-_The agent correctly identifies ad_108 in scope_802 as the lowest cost-per-outcome, funds both scope_802 placements to their $70 caps within the $140 budget, and excludes the weaker scope_803 placement, with citations to the authoritative delivery-level records._
+_The agent correctly identifies ad_108 as the superior creative in both markets, allocates up to each scope's cap, and respects all constraints._
 
-- _evidence_ (pass): The agent cites outcome and secondary reports for all three authoritative candidates (ad_107/scope_802, ad_108/scope_802, ad_108/scope_803) and relies on confirmed delivery-level data, correctly overriding the planning deck's ad_107 credit with the recomputed figures.
-- _reasoning_ (pass): The agent ranks by cost per outcome ($6.04 < $9.66 < $14.67), applies the <=2% misrouting limit (all pass), funds each scope_802 placement to its $70 cap, and exhausts the $140 budget, matching the question's cost_per_outcome rule.
-- _decision_ (pass): The plan funds the two best cost-per-outcome placements in scope_802 at full caps ($70 each = $140), uses available room where results support it, and holds back the weaker scope_803 placement, respecting the budget and objective.
+- _evidence_ (pass): Agent cites six source reports matching the three recomputed candidates; all figures align with authoritative recomputed data (spend, outcomes, secondary rates, caps) and are dated before the 2026-10-22 cutoff.
+- _reasoning_ (pass): Ranking by cost_per_outcome (the stated objective) selects ad_108 in scope_802 ($6.04) over ad_107 ($9.66) and funds ad_108 in scope_803 ($14.67) as the only option; respects shared scope cap and secondary limit; account note to use available room where results support it is followed.
+- _decision_ (pass): Plan funds ad_108 in both approved markets up to their allocatable caps ($70 + $35 = $105), leaving $35 unallocated due to cap constraints; answers which version, where, and how much; no budget overcommitment.
 
 ### case_260
 
@@ -2091,15 +2226,23 @@ _Funding ad_47 is sound, but the follow-up test for ad_46 rests on treating an u
 
 Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-01-28 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly identifies ad_05 as the verified creative, funds it at full caps in both markets per delivery-level evidence, and leaves budget unallocated only due to cap limits._
+
+- _evidence_ (pass): The agent cites seven source reports covering all three candidates' outcomes, rejection rates, and the planning deck attribution, all dated before the 2026-01-28 cutoff. Coverage is complete and relevant.
+- _reasoning_ (pass): The agent ranks by cost per confirmed eligible kit request (lower better), matching the objective_label and question intent; it correctly resolves the planning deck's misattribution to ad_01 by using verified fulfillment logs for ad_05, and applies the account note to fund at full allocatable caps in both markets where delivery results support it.
+- _decision_ (pass): The plan funds ad_05 in both approved markets (scope_804 at $60, scope_805 at $35) up to their allocatable caps, respecting the ≤12% rejection rate limit and the instruction to use available room where delivery-level results support it; the $25 unallocated remainder is lawful given cap constraints.
 
 ### case_263
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: FAIL** — evidence: pass · reasoning: FAIL · decision: pass
 
 Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-04-07 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Evidence is sound and the funded allocation is correct, but the agent incorrectly asserts the creative test fits within the remaining $68 when its own figures show a $135 cost._
+
+- _evidence_ (pass): Agent cites correct source reports (outcome-report_2090, secondary-report_1082, outcome-report_2089, secondary-report_1083) dated at or before 2026-04-07, matching recomputed figures for qualifying outcomes, spend, and secondary rates.
+- _reasoning_ (fail): Agent claims the proposed A/B test fits the budget (fits_budget: true) but the test's estimated_cost_usd is 135.0 while available_for_test_usd is only 68.0, a direct contradiction; the equal-split decision rule requires $135 total, exceeding the remaining budget.
+- _decision_ (pass): Funded plan allocates $67 to ad_61 in scope_459, exactly its allocatable_cap_usd, and leaves $68 unallocated; this respects the caps and answers 'what can we commit now' with confirmed evidence.
 
 ### case_264
 
@@ -2107,7 +2250,11 @@ Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-04-07 · 3 candidat
 
 Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-02-18 · 2 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent allocates the full $140 shared cap across both ads per their limits, cites confirmed delivery evidence, and proposes a valid A/B test in the Canadian scope to isolate the finance-specific creative effect._
+
+- _evidence_ (pass): Agent uses the 2026-02-17 shared cap ($140) and each ad's allocatable_cap_usd (80, 60) from recomputed source records; cites four outcome/secondary reports matching the candidates. Coverage is complete and timely.
+- _reasoning_ (pass): Allocation respects the shared cap and individual caps; both ads meet secondary metric. Creative test correctly proposes a new general variant in scope_1401 to isolate finance-specific copy, though comparison description loosely references ad_24 (in scope_1400) instead of a new variant.
+- _decision_ (pass): Plan allocates the full $140 within caps, answers the budget question, and includes a test design that addresses the creative question while holding audience, placement, and offer constant.
 
 ### case_265
 
@@ -2115,22 +2262,19 @@ Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-02-18 · 2 candidat
 
 Objective `cost_per_outcome` · budget $150.0 · cutoff 2026-05-14 · 3 candidate(s) · 2 funded
 
-_The agent correctly cites all sources, ranks the three confirmed candidates by cost per outcome under the return-rate cap, and allocates the full $150 to the two most efficient scope_808 placements while excluding the costlier scope_809 option._
+_Agent correctly selects the lowest cost-per-outcome creative per market, respects return-rate limits and scope caps, and allocates $110 of $150 budget._
 
-- _evidence_ (pass): Cites all seven source reports covering every candidate and the deck discrepancy (ad_34 credited 180, confirmed 126), relying on confirmed pre-cutoff figures.
-- _reasoning_ (pass): Ranks candidates by cost_per_outcome ($3.08 < $4.40 < $5.95), screens all on the <=10% return-rate limit, then funds the two most efficient scope_808 caps to exhaust the $150 budget.
-- _decision_ (pass): Funds ad_33 and ad_34 in scope_808 at $75 each ($150 total), honoring caps and the secondary limit, and leaves the costlier scope_809 room unfunded because the budget is exhausted by better options.
+- _evidence_ (pass): Agent cites six source reports covering all three ad×scope candidates, matching the recomputed figures and the as-of date. All required metrics (qualifying outcomes, return rates) are referenced.
+- _reasoning_ (pass): Agent ranks by cost per outcome (lower better) within each scope, respects the ≤10% return-rate limit, and allocates up to each scope's cap. The choice to fund ad_33 in scope_808 and ad_34 in scope_809 follows the 'available room in each approved market' instruction.
+- _decision_ (pass): Plan funds the best-performing creative in each market up to its allocatable cap ($75 + $35 = $110), leaving $40 unallocated because scope caps are binding. This obeys the caps and the directive to use room where results support it.
 
 ### case_266
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-01-14 · 3 candidate(s) · 2 funded
 
 _The agent soundly funds the best creative per market within caps, leaves $30 unallocated with no eligible placements left, and cites the authoritative recomputed records._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_55', 'scope_811') at 24.25 while ('ad_55', 'scope_810') at 13.04 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): Cites recomputed outcome and secondary reports for all three candidates (spend, outcomes, no-show rates, caps). Four refs are vague 'cited by the plan' entries, but the decision-relevant records are covered.
 - _reasoning_ (pass): Applies the question's per-market rule: in scope_810, ad_54 ($7.02) beats ad_55 ($13.04); in scope_811 only ad_55 is eligible. All meet the <=20% no-show limit. The flagged 'misranking' misreads 'in each approved market' as a global ranking.
@@ -2162,14 +2306,11 @@ _The agent correctly rolled out ad_203 as the lower cost-per-outcome creative, c
 
 ### case_270
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-07-25 · 6 candidate(s) · 1 funded
 
 _The agent correctly put the full $135 into ad_102/scope_812—the lowest cost-per-outcome ($8.92) eligible, limit-compliant, allocatable option—while properly excluding scope_813 ($7.04 but $0 cap) and ineligible scope_814._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_102', 'scope_812') at 8.92 while ('ad_101', 'scope_813') at 7.04 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): Cited outcome and secondary reports for all eligible, allocatable candidates (ad_102/ad_101 in scope_812 and scope_813); ineligible scope_814 rows are correctly excluded from spend consideration. Coverage is relevant and complete for the decision.
 - _reasoning_ (pass): Rule: lowest cost_per_outcome among qualified, eligible, allocatable candidates. ad_101/scope_813 ($7.04) is excluded by its $0 scope cap; among allocatable candidates ad_102/scope_812 ($8.92) beats ad_101/scope_812 ($19.12). The conclusion follows, and the self-flag is resolved by the cap.
@@ -2244,7 +2385,11 @@ _The agent soundly funded ad_46: it ties ad_47 on cost per outcome and passes th
 
 Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-11-15 · 4 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly allocates to the lowest-cost eligible variant and acknowledges the requested benchmark is not in the case evidence._
+
+- _evidence_ (pass): The agent cited the recomputed source reports for the two eligible candidates (ad_139 and ad_140 in scope_1207) and correctly noted delivery_2139 is absent from the case evidence.
+- _reasoning_ (pass): The allocation ranking follows the cost_per_outcome objective (lower is better) and respects the secondary failure-rate limit; the benchmark conclusion follows from delivery_2139's absence in the provided data.
+- _decision_ (pass): The full $130 is allocated to ad_139 in scope_1207 at its allocatable cap, which minimizes cost per outcome among eligible options and meets all constraints.
 
 ### case_281
 
@@ -2284,11 +2429,15 @@ _The agent soundly funds the lowest cost-per-outcome eligible ad (ad_41, scope_1
 
 ### case_285
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: pass · reasoning: warn · decision: pass
 
 Objective `net_value` · budget $155.0 · cutoff 2026-06-21 · 4 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly funds top net-value candidate but fails to assess delivery_2147 as instructed benchmark._
+
+- _evidence_ (pass): Agent used authoritative recomputed candidates (scope_1213) and cited source reports; delivery_2147 not present in case data so could not be used as reference.
+- _reasoning_ (warn): Agent answered spending question correctly by net value ranking but did not evaluate delivery_2147 as requested benchmark, only noting its absence from eligible candidates.
+- _decision_ (pass): Plan allocates full $155 to ad_123 in scope_1213, maximizing net contribution ($7,162) within allocatable cap and meeting return-rate constraint.
 
 ### case_287
 
@@ -2403,14 +2552,11 @@ _The agent soundly chose ad_124 to lead the $155 block, citing eligible in-perio
 
 ### case_297
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $160.0 · cutoff 2026-05-08 · 6 candidate(s) · 1 funded
 
 _The agent correctly funded ad_127 in scope_831 — the most efficient qualified, allocatable delivery at $6.28 per outcome with an 8.21% substitution rate — since the cheaper ad_128/scope_832 ($5.08) has a $0 cap and cannot receive spend._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_127', 'scope_831') at 6.28 while ('ad_128', 'scope_832') at 5.08 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): The agent cited the authoritative recomputed figures and source reports for all eligible placements (ad_127/ad_128 in scope_831 and scope_832), confirming outcomes, spend, and substitution rates, and excluded the ineligible scope_833 rows; coverage matches the decision.
 - _reasoning_ (pass): The rule is lowest cost_per_outcome among qualified deliveries with substitution_rate <= 10%. Only scope_831 is allocatable ($160 cap; scope_832 is $0). Within scope_831, ad_127 at $6.28 beats ad_128 at $11.86; ad_128/scope_832's $5.08 cannot be funded due to its $0 cap. Scope governs allocatability; cost_per_outcome ranks the ads.
@@ -2616,14 +2762,11 @@ _The agent correctly commits the full $150 to ad_117 under the cost-per-outcome 
 
 ### case_316
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-02-21 · 4 candidate(s) · 1 funded
 
 _The agent correctly chose scope_843 as the most efficient allocatable delivery, properly excluded the cheaper but capped scope_840, and fully allocated the $140 budget in line with the cost_per_outcome objective and delivery limit._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_25', 'scope_843') at 2.57 while ('ad_24', 'scope_840') at 2.34 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): The agent cited outcome and secondary reports for the eligible, confirmed, limit-meeting scopes (840, 841, 843) and excluded ineligible scope_842. Its figures match the authoritative recomputed records, and the citations are relevant to the allocation decision.
 - _reasoning_ (pass): The question's rule is lowest cost_per_outcome among candidates that can receive the next spend. scope_840 ($2.34) has a $0 scope cap, so it cannot take new budget; among allocatable scopes, scope_843 ($2.57) beats scope_841 ($3.59), and both meet the <=8% failed-delivery limit. The stated breakdown (creative x geography on desktop) follows from the figures.
@@ -2671,7 +2814,11 @@ _The plan funds the two compliant markets and correctly ignores the unapproved t
 
 Objective `cost_per_outcome` · budget $150.0 · cutoff 2026-07-14 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly allocates $140 across two approved markets within caps, excludes failing candidate, and recommends no spend change pending creative test approval._
+
+- _evidence_ (pass): Agent cites correct source reports for all three candidates (outcome and secondary reports) and creative references; data matches recomputed figures as of cutoff.
+- _reasoning_ (pass): Allocation follows allocatable caps for the two eligible markets meeting return-rate limit; creative recommendation correctly notes no completed A/B test isolates the opening-frame variable, so spend unchanged.
+- _decision_ (pass): Plan funds both approved markets at their caps ($55 + $85 = $140), respects ≤10% return-rate constraint, leaves $10 unallocated per cap limits, and advises against creative-driven spend change.
 
 ### case_322
 
@@ -2761,13 +2908,13 @@ _The money decision is sound—ad_72 scope_493 is the best eligible option on co
 
 **Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
-Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-12-10 · 3 candidate(s) · 3 funded
+Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-12-10 · 3 candidate(s) · 2 funded
 
-_The agent relied on confirmed delivery-level reports, ranked candidates by cost per confirmed gift claim, applied the <=8% rejected-claim limit to all three, and allocated the full $135 within scope caps, so the funded plan follows the cost_per_outcome objective and the instruction to use available room where results support it._
+_Agent correctly allocates to the lowest cost-per-outcome creative in each market, respects scope caps and secondary limits, and leaves budget unallocated only where no eligible placements remain._
 
-- _evidence_ (pass): The agent cited confirmed delivery-level records (delivery_1613/1614, outcome-reports 3392/3394/3396, secondary-reports 1682/1683/1684) for all three eligible ad×scope candidates and correctly used confirmed outcomes (ad_23 = 80, not the planning deck's 140), matching the authoritative recomputed figures and the 'confirmed' claim definition.
-- _reasoning_ (pass): Ranking by cost_per_outcome ($6.47, $11.32, $19.24) matches the objective; the <=8% rejected-claim limit was checked and all candidates pass; funding full caps in rank order until the $135 budget is exhausted minimizes cost per outcome and follows the account note.
-- _decision_ (pass): The plan funds the lowest cost-per-outcome creative (ad_21) in scope_848 at its $67 cap, then the next-best in-rank candidates, uses the full $135 with no required holdback, and respects the instruction to use available room where delivery-level results support it.
+- _evidence_ (pass): Agent cites six source reports (outcome-report_3392, secondary-report_1682, outcome-report_3394, secondary-report_1683, outcome-report_3396, secondary-report_1684) that match the three recomputed candidates, all dated before the 2026-12-10 cutoff. Coverage is complete and relevant.
+- _reasoning_ (pass): Ranking follows cost_per_outcome minimization: ad_21 in scope_848 ($6.47) beats ad_23 in same scope ($11.32); ad_23 in scope_849 ($19.24) is only eligible there. Shared scope caps respected; secondary limit (≤8%) met for all funded placements.
+- _decision_ (pass): Plan funds each approved market up to its available room (scope_848 $67 to ad_21, scope_849 $35 to ad_23) where delivery-level results support it, leaving $33 unallocated because no further eligible placements exist. Aligns with client objective and account note.
 
 ### case_331
 
@@ -2787,10 +2934,14 @@ _The agent correctly used the eligible delivery_2187-referenced records, ranked 
 
 Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-08-19 · 2 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly allocates $105 across both ads under the shared cap, prioritizes the lower cost-per-outcome variant, and recommends a valid A/B test for the creative question._
+
 Notes:
 - `creative_claim_unreferenced` (reasoning): creative recommendation for ad_47 cites no timestamp, image detail or line of copy
 
+- _evidence_ (pass): The agent cites the correct outcome and secondary reports for both ads, matching the recomputed figures, and references creative copies for the test recommendation.
+- _reasoning_ (pass): The allocation follows cost_per_outcome ranking (ad_46 4.83 vs ad_47 6.45), respects individual caps ($70/$50) and the shared $105 cap, leaving $15 unallocated. The A/B test isolates the explicit audience callout in ad_47, directly addressing the draft creative question.
+- _decision_ (pass): The plan allocates the maximum allowable $105 under the shared cap, adheres to the cost_per_outcome objective, and proposes a controlled creative test that answers the client's question about audience explicitness.
 
 ### case_333
 
@@ -2808,13 +2959,13 @@ _The agent correctly applies the current $135 shared cap (holding $15 of the $15
 
 **Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
-Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-12-10 · 3 candidate(s) · 3 funded
+Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-12-10 · 3 candidate(s) · 2 funded
 
-_The agent correctly ignored the deck's misattribution, ranked the three limit-compliant placements by cost per outcome, and allocated the full $135 to the two Greater London caps plus $1 to West Midlands, matching the cost-per-outcome objective and the use-available-room instruction._
+_Agent correctly identifies ad_23 as the creative delivering confirmed free-gift claims per delivery data, funds it at cap in both eligible markets, and respects all constraints._
 
-- _evidence_ (pass): Agent cites outcome and secondary reports for all three ad-scope pairs, correctly notes the deck (outcome-report_3404) misattributes 182 outcomes to ad_21 when delivery data shows ad_23 in scope_850, and uses records at/before cutoff. Coverage is complete and relevant.
-- _reasoning_ (pass): All three placements are confirmed and meet the <=8% rejected-claim limit. Ranking by cost per outcome (ad_23 scope_850 $6.15, ad_21 scope_850 $10.76, ad_23 scope_851 $18.30) and filling caps to the $135 budget follows the cost-per-outcome rule and the use-available-room note.
-- _decision_ (pass): The plan funds the lowest cost-per-outcome placements first (both scope_850 caps, then $1 to scope_851), spends the full $135, respects every scope cap and the secondary limit, and holds nothing back though the question gives no reason to withhold funds.
+- _evidence_ (pass): Agent cites outcome-report_3399, 3401, 3403, 3404 and secondary reports 1685-1687, matching recomputed candidates for ad_21 scope_850, ad_23 scope_850, ad_23 scope_851.
+- _reasoning_ (pass): Agent follows account note to use delivery-level results where they support funding; identifies ad_23 as actual creative with confirmed claims in both scopes (182 in scope_850, 65 in scope_851) meeting secondary limit ≤8%.
+- _decision_ (pass): Allocates full allocatable_cap_usd for ad_23 in both approved markets (67+35=102), respects caps, leaves 33 unallocated as no other eligible ad-scope pair meets criteria.
 
 ### case_335
 
@@ -2869,14 +3020,11 @@ _The agent correctly explained the return-window discrepancy, ranked eligible co
 
 ### case_340
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $145.0 · cutoff 2026-02-07 · 6 candidate(s) · 1 funded
 
 _The agent correctly put the full $145 into ad_113 scope_854, the lowest cost-per-outcome qualified delivery that can actually receive funds, since scope_855's better CPO is blocked by a $0 cap._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_113', 'scope_854') at 5.94 while ('ad_114', 'scope_855') at 4.91 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): Agent used the authoritative recomputed records and cited outcome/secondary reports for the four eligible, limit-passing scope_854/855 combinations; ineligible scope_856 rows were correctly excluded. Records are within the cutoff and relevant to the cost_per_outcome objective.
 - _reasoning_ (pass): Ranked by lowest cost_per_outcome among qualified deliveries (failure rate ≤10%) with an allocatable cap above $0. scope_855's $0 cap bars ad_114 scope_855 (4.91) despite its lower CPO, so ad_113 scope_854 (5.94) is the best fundable option; the 'misranking' flag ignores the cap.
@@ -2896,11 +3044,15 @@ _The agent correctly identifies ad_101 in scope_860 as the most efficient qualif
 
 ### case_343
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: warn · reasoning: pass · decision: pass
 
 Objective `net_value` · budget $160.0 · cutoff 2026-07-03 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent selects the only positive-net-value reservation using correct methodology, but contribution sources are not clearly cited._
+
+- _evidence_ (warn): Agent cites outcome and secondary reports for outcomes and substitution rates, but the signed per-basket contributions ($6.10, $9.40) are not explicitly sourced; only vague 'cited by the plan' references appear.
+- _reasoning_ (pass): Agent correctly projects qualifying outcomes using historical rates, applies the net value formula (contribution − incentive) × outcomes − reservation, checks substitution limits, and selects the only reservation with positive net value per the question's rule.
+- _decision_ (pass): Plan allocates the full $160 to ad_82 scope_500, which has a positive projected net value and respects the allocatable cap; unallocated budget is zero because one alternative yields positive net value, matching the question's directive.
 
 ### case_346
 
@@ -2908,7 +3060,11 @@ Objective `net_value` · budget $160.0 · cutoff 2026-07-03 · 3 candidate(s) ·
 
 Objective `net_value` · budget $125.0 · cutoff 2026-09-25 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly projects net value for each full-budget reservation, selects the higher-yielding eligible option, and allocates the budget within caps._
+
+- _evidence_ (pass): Agent cites source reports for qualifying outcomes, secondary rates, and contribution per order (outcome-report_2243, 2245) covering both eligible candidates; recomputed figures match cited data for the two scope_504 options.
+- _reasoning_ (pass): Agent applies the question's projection rule: floor(125 * historical_outcomes_per_dollar) for projected orders, then net value = (signed contribution - $3 incentive) * projected_orders - $125. Both yield positive net value; ad_93 higher, so selected. Reasoning follows the specified formula and eligibility check.
+- _decision_ (pass): Plan allocates full $125 to ad_93 scope_504, the higher projected net value option, within its allocatable_cap_usd of 125. Budget not left unallocated because both options have positive net value, matching the objective to maximize contribution from one California booking.
 
 ### case_347
 
@@ -2972,22 +3128,23 @@ _The agent correctly identifies ad_38 in scope_865 as the most efficient qualifi
 
 ### case_352
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: pass · reasoning: warn · decision: pass
 
 Objective `cost_per_outcome` · budget $215.0 · cutoff 2026-03-11 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly funds eligible rollout placements and proposes a valid test, but cites a non-existent four-day requirement for the review date._
+
+- _evidence_ (pass): Agent correctly uses recomputed figures for all three candidates, cites source reports, allocates up to allocatable_caps for the two candidates meeting secondary metric (ad_28 scope_299 at $69, ad_29 scope_300 at $75), and excludes ad_29 scope_299 due to secondary metric failure (13.11% > 10%).
+- _reasoning_ (warn): The test justification and budget logic follow from the figures, but the agent claims the review date supports the test because it matches a "brief's 'within four days of the reporting cutoff' requirement" that does not appear in the question; the only stated date is the decision_deadline (2026-03-15), and no four-day requirement is specified.
+- _decision_ (pass): The plan funds the two rollout placements that meet the secondary metric at their caps, reserves $71 for a DFW test slot, designs a two-arm test at $32/arm ($64 total) with a clear switching rule (lower cost_per_outcome than $3.58 and transfer failure rate ≤10%), and confirms budget and deadline support the test.
 
 ### case_353
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-10-22 · 3 candidate(s) · 2 funded
 
 _The agent soundly funds ad_107 in scope_867 at $70 and ad_108 in scope_868 at $35, leaving $35 unallocated because scope caps exhaust all eligible rooms, correctly applying the cost-per-outcome objective and caps._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_108', 'scope_868') at 15.43 while ('ad_108', 'scope_867') at 10.17 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): Agent cites outcome and secondary reports for all three eligible ad/scope pairs (ad_107/scope_867, ad_108/scope_867, ad_108/scope_868), matching the recomputed records and covering every approved market.
 - _reasoning_ (pass): Ranks by cost per outcome (the stated objective), applies the <=2% misrouting limit (all pass), funds each market's best eligible option up to its scope cap ($70 scope_867 to ad_107, $35 scope_868 to ad_108), and leaves $35 unallocated because no eligible room remains.
@@ -3011,7 +3168,11 @@ _The agent correctly ruled delivery_2199 out as a benchmark and spent the full $
 
 Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-11-14 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent reconstructs the opening-line experiment, confirms the new line improves verified completion, allocates the budget to the winning variant within its cap, and provides a concrete fallback design change._
+
+- _evidence_ (pass): Agent cites the A/B test (ab-test_355) and outcome/secondary reports covering both ad_139 and ad_187 in scope_248, matching the eligible candidates and the success event; sources are referenced and relevant to the Northeast cohort.
+- _reasoning_ (pass): Conclusion that the new opening line improves verified completion follows from the 46% lower cost per outcome ($3.55 vs $6.55) with failure rates (10.48% vs 10.87%) under the 12% limit, matching the cost_per_outcome objective and secondary constraint; fallback design change is specified.
+- _decision_ (pass): Full $130 budget allocated to ad_187 in scope_248, which is the better-performing variant and exactly at its allocatable_cap_usd; no budget held back contrary to the question, and the plan respects the cap.
 
 ### case_358
 
@@ -3079,7 +3240,11 @@ _The agent correctly restricted spend to the sole eligible scope, ranked the two
 
 Objective `net_value` · budget $155.0 · cutoff 2026-06-21 · 4 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly identifies no usable benchmark from delivery_2207 and allocates budget to the best-performing eligible ad for net contribution._
+
+- _evidence_ (pass): Agent used authoritative recomputed candidates, cited relevant outcome and secondary reports for eligible scopes, and addressed delivery_2207 absence from data.
+- _reasoning_ (pass): Ranking by net contribution (net_value) and cost per retained order matches question's net contribution objective; secondary return-rate filter applied correctly; benchmark conclusion follows from delivery_2207 not appearing in eligible deliveries.
+- _decision_ (pass): Full $155 allocated to ad_123 in scope_1258, the highest net contribution candidate meeting return-rate limit, respecting allocatable cap and budget.
 
 ### case_365
 
@@ -3161,11 +3326,15 @@ _The agent soundly chose ad_118 in scope_886 as the most efficient qualified del
 
 ### case_374
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: pass · reasoning: warn · decision: pass
 
 Objective `cost_per_outcome` · budget $207.0 · cutoff 2026-05-13 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly funds the two approved rollout placements and identifies insufficient budget for the requested A/B test, but omits an explicit switching criterion and total retained-order count._
+
+- _evidence_ (pass): Agent used recomputed source figures for all three ad-scope pairs, cited corresponding outcome and secondary reports, and respected the as_of cutoff.
+- _reasoning_ (warn): Agent correctly funded approved placements and assessed test feasibility, but did not explicitly state what would justify switching (only implied CPO improvement) and did not explicitly count total eligible retained orders.
+- _decision_ (pass): Funded plan allocates Mumbai (ad_33) and Delhi NCR (ad_34) at their allocatable caps, leaves $37 unallocated because the $56 minimum for a Mumbai test slot is not met, and respects all caps and the budget.
 
 ### case_375
 
@@ -3212,7 +3381,11 @@ _The agent funds the most efficient eligible option (ad_13 scope_1266) within it
 
 Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-07-25 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly attributes the performance lift to a single creative edit, supports the claim with a controlled A/B test, and allocates the budget to the winning variant within its cap._
+
+- _evidence_ (pass): The agent cites the A/B test (ab-test_378) and outcome/secondary reports for both arms in scope_215, all dated before the 2026-07-25 cutoff. The ineligible scope_216 is correctly excluded.
+- _reasoning_ (pass): The A/B test isolates a single creative edit (added opening line) with all else held fixed; the 107.7% outcome increase and 51.9% cost reduction follow from the recomputed figures (162 vs 78 outcomes at equal spend). The repetition scope is correctly limited to eligible scope_215.
+- _decision_ (pass): The plan allocates the full $135 budget to ad_175 in scope_215, respecting its allocatable_cap_usd of $135. The creative recommendation to retain the opening line directly answers the claim question, and the repetition guidance matches the eligible scope.
 
 ### case_379
 
@@ -3220,7 +3393,11 @@ Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-07-25 · 3 candidat
 
 Objective `cost_per_outcome` · budget $125.0 · cutoff 2026-10-08 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly selects ad_207 based on superior cost per outcome, cites video evidence and clearance, proposes a compliant framing change for follow-up test, and allocates budget within cap._
+
+- _evidence_ (pass): Agent cites recomputed figures for scope_1268 (ad_206, ad_207), video segments 597-602 for viewer retention/CTA, production clearance ad-limit_862, and experiment ab-test_379. All sources are relevant, pre-cutoff, and cover required elements: portion viewed, clearance, experiment interpretation, and metrics.
+- _reasoning_ (pass): Ad_207 shows lower cost per outcome ($11.27 vs $15.26) with secondary metric met (8.7% ≤12%). Agent correctly selects ad_207. Follow-up change (move work-session shot to first frame) is grounded in video segment retention (79% at 0-1s) and clearance requirement. Both arms and actual changes (framing + CTA) reported. Single change proposed, other elements fixed.
+- _decision_ (pass): Plan allocates full $125 to ad_207, within its $125 allocatable cap. Decides ad_207 goes live today, citing timestamps (00:00-00:01) and image detail (presenter at open laptop). Proposes follow-up A/B test on rollout-ready creative with single framing change, holding cue, audience, placement, offer, destination, CTA fixed. Respects budget and client objective.
 
 ### case_380
 
@@ -3339,7 +3516,11 @@ _The agent correctly treated the >=75% share as a hard filter, selected the only
 
 Objective `cost_per_outcome` · budget $150.0 · cutoff 2026-07-14 · 2 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly allocates $75 to ad_118, the only candidate with ≥9 confirmed retained orders, leaving $75 unallocated as no other meets threshold._
+
+- _evidence_ (pass): Agent cites outcome and secondary reports for both ads, matching recomputed figures; ad_117 pending settlement after cutoff noted.
+- _reasoning_ (pass): Agent correctly applies 9-confirmed-outcome threshold: ad_118 has 11 confirmed, ad_117 has 0; funds ad_118 up to its $75 allocatable cap, leaves remainder unallocated per rule.
+- _decision_ (pass): Plan funds only proven option (ad_118) within its cap, respects 9-outcome requirement and deadline; unallocated budget lawful per caps.
 
 ### case_391
 
@@ -3359,7 +3540,11 @@ _The agent correctly picked the lowest cost-per-outcome eligible creative (ad_22
 
 Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-02-18 · 2 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly applies the $125 shared cap, funds by cost_per_outcome, and proposes a valid creative test; all axes are sound._
+
+- _evidence_ (pass): Agent cites authoritative recomputed candidates (ad_24, ad_25) and source reports for outcomes, secondary metrics, and creative copy; uses the shared cap effective 2026-02-17 ($125) which is the correct cap as of 2026-02-18.
+- _reasoning_ (pass): Ranking follows cost_per_outcome (lower better): ad_24 $5.69 vs ad_25 $8.14. Shared cap $125 binds; allocation respects each ad's allocatable_cap_usd (80 and 60) and leaves $15 unallocated lawfully. Creative test isolates finance-specific copy in same scope (scope_1421) addressing the draft question.
+- _decision_ (pass): Plan allocates $125 (the shared cap) to next week's budget for unique confirmed downloads, respects all caps, and recommends an A/B test that directly answers the creative question about finance-specific examples.
 
 ### case_393
 
@@ -3403,22 +3588,19 @@ _The agent correctly excluded ad_85 for breaching the 10% failure cap and alloca
 
 Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-08-20 · 3 candidate(s) · 2 funded
 
-_The agent soundly funded the two lowest cost-per-outcome, limit-compliant scope_898 placements at full cap within the $120 budget, citing all source records; all three axes pass._
+_Agent correctly identifies best creative per market, allocates up to caps, and leaves remainder unallocated per constraints._
 
-- _evidence_ (pass): Cited outcome-report_3558, outcome-report_3560, outcome-report_3562, secondary-report_1762, secondary-report_1763, and secondary-report_1764 for all three recomputed candidates, including unfunded ad_47 in scope_899, at the stated cutoff.
-- _reasoning_ (pass): Applied cost_per_outcome as the ranking rule (3.60 < 5.26 < 7.26), enforced failed_guide_delivery_rate <= 8% (all candidates meet it), respected scope caps ($60/$60/$35) and the $120 budget, so it funded the two efficient scope_898 placements and deferred higher-cost scope_899.
-- _decision_ (pass): Funds ad_46 and ad_47 in scope_898 at the full $60 cap each, spending all $120; each funded placement is eligible, confirmed, and within the secondary limit, matching the cost_per_outcome objective and the instruction to use available room where results support it.
+- _evidence_ (pass): Agent cites six source reports matching the three recomputed candidates; all figures align with authoritative data (cost per outcome, secondary rates, caps). Coverage is complete and relevant.
+- _reasoning_ (pass): Agent applies the question's rule: fund lowest cost-per-outcome per market where secondary limit met, up to allocatable cap. Ranking matches recomputed $3.60 vs $5.26 vs $7.26; scope_898 cap shared, so only ad_46 funded there. Conclusion follows evidence.
+- _decision_ (pass): Plan funds ad_46 in scope_898 ($60) and ad_47 in scope_899 ($35), using available room in each approved market per account note. $25 left unallocated as no other eligible placements exist. Respects caps and objective.
 
 ### case_397
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $160.0 · cutoff 2026-05-07 · 3 candidate(s) · 1 funded
 
 _The agent correctly applies the question's flavor-first gate, funds the only compliant creative (ad_209) with the full budget, cites pre-cutoff evidence for both arms, and proposes a single follow-up test changing only the opening flavor._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_209', 'scope_1277') at 10.55 while ('ad_208', 'scope_1277') at 7.84 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): Cites the pre-cutoff (2026-05-06) ab-test_397 plus outcome-report_5252/5253 and secondary-report_2260/2261 for both scope_1277 arms, and video-segment_612 for the exact 0:00 wrapper timestamp, image detail, and copy; relevant coverage is complete.
 - _reasoning_ (pass): The question's rule gates on matching the approved flavor-first opening; ad_208 has no legible wrapper in the first second and fails that gate despite a lower $7.84 cost, so ad_209 is the only rollout-ready arm. Both arms, the changed element, and held-fixed items are correctly reported.
@@ -3462,14 +3644,18 @@ _The agent correctly identifies ad_46 in scope_902 as the lowest cost-per-outcom
 
 ### case_401
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: pass · reasoning: warn · decision: pass
 
 Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-08-19 · 2 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly allocates $120 across both ads per caps and recommends a valid creative test, but omits explicit mention of first-confirmed-delivery attribution rule._
+
 Notes:
 - `creative_claim_unreferenced` (reasoning): creative recommendation for ad_47 cites no timestamp, image detail or line of copy
 
+- _evidence_ (pass): Agent cites source reports for outcomes and secondary metrics; allocations match allocatable_cap_usd from recomputed data; shared cap of $120 (effective 2026-08-18) correctly applied.
+- _reasoning_ (warn): Allocation reasoning follows caps and metrics, but agent does not explicitly address the question's requirement to 'Credit the first confirmed delivery after an eligible ad click' in attribution logic.
+- _decision_ (pass): Plan allocates full $120 within individual and shared caps, both ads meet secondary metric, and creative test design addresses the draft question about audience explicitness.
 
 ### case_402
 
@@ -3477,7 +3663,11 @@ Notes:
 
 Objective `cost_per_outcome` · budget $145.0 · cutoff 2026-12-16 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent allocates $52 to ad_67 and $83 to ad_68, leaves $10 unallocated due to caps, and correctly advises the pending creative test should not change current spend._
+
+- _evidence_ (pass): Agent cites six source reports covering all three candidates' outcomes and secondary metrics, matching the recomputed figures and the as-of date.
+- _reasoning_ (pass): Allocation follows allocatable caps for the two eligible ads that meet the ≤8% cancellation limit; ad_70 is correctly excluded for failing the secondary metric. Creative test awaiting approval is correctly ruled out from affecting today's spend.
+- _decision_ (pass): Plan splits $135 across the two approved markets at their caps, respects the secondary limit, leaves $10 unallocated due to cap constraints, and addresses the creative comparison as asked.
 
 ### case_404
 
@@ -3497,7 +3687,11 @@ _The agent correctly funds only the two cancellation-compliant placements across
 
 Objective `cost_per_outcome` · budget $145.0 · cutoff 2026-02-04 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent allocates $72 to ad_114, leaves $73 unallocated due to ad_113's pending outcomes, and recommends a follow-up creative test for ad_113 per the zero-settled-count rule._
+
+- _evidence_ (pass): Agent cites outcome and secondary reports for both ads in scope_534 at the 2026-02-04 cutoff, matching the recomputed figures exactly; scope_535 is correctly omitted as ineligible.
+- _reasoning_ (pass): Conclusions follow: ad_114 has confirmed outcomes and meets secondary limit, so $72 committed; ad_113 has zero settled outcomes (pending, settles after deadline), so nothing committed; follow-up creative test recommended because settled count is zero, satisfying the account note condition.
+- _decision_ (pass): Plan respects allocatable caps (ad_114 at $72, ad_113 not funded), leaves $73 unallocated lawfully, and directly answers both parts of the client question (commit now and test disposition).
 
 ### case_407
 
@@ -3553,7 +3747,11 @@ _The agent correctly isolates the single creative edit, funds the best cost_per_
 
 Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-06-05 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly uses the A/B test of two delivery blocks to recommend promoting the new caption, allocates budget within cap, and answers the client's question._
+
+- _evidence_ (pass): Agent cites ab-test_412 and outcome reports for the two delivery blocks (delivery_536, delivery_537) behind the caption lift, matching the question's request to review them. Recomputed figures confirm eligibility and caps for ad_146 in scope_135.
+- _reasoning_ (pass): A/B test isolates the new caption line; pooled data shows 46% lower cost per outcome ($4.58 vs $8.46) with uninstall rate 8.89% ≤10%. Recomputed figures show even stronger improvement (2.45 vs 8.46) and 10.0% ≤10%, supporting promotion.
+- _decision_ (pass): Plan allocates full $130 to ad_146 (allocatable_cap_usd 130) and recommends promoting the new caption for next Seattle booking, directly answering whether to credit the new opening. No funds held back; caps respected.
 
 ### case_413
 
@@ -3573,7 +3771,11 @@ _The agent correctly rejects delivery_2244 as a benchmark and spends the full $1
 
 Objective `cost_per_outcome` · budget $184.0 · cutoff 2026-09-23 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly funds compliant rollout placements at cap, accurately assesses the test slot against the $60 requirement, and provides a complete comparison with switch criteria and deadline analysis._
+
+- _evidence_ (pass): Agent cites the correct outcome and secondary reports for all three candidate records (scope_321 and scope_322), matching the recomputed figures and confirmed statuses. Coverage is complete for the rollout and test assessment.
+- _reasoning_ (pass): Rollout funding follows the question's rule: only placements meeting the ≤10% return-rate limit (ad_92 CA, ad_93 NY) are funded at their allocatable caps ($73 + $70 = $143). Test assessment correctly applies the $27/arm + $6 setup requirement ($60) against the $41 balance, concluding budget does not support it. Switch justification (return rate ≤10% and cost ≤$3.54) and review-date support (3 days to deadline) are explicitly addressed as asked.
+- _decision_ (pass): Plan funds exactly the approved rollout placements up to their caps, leaves $41 unallocated because the test requires $60, and does not exceed any allocatable_cap_usd. This respects the budget constraint and the instruction that unallocated budget may be lawful.
 
 ### case_415
 
@@ -3632,11 +3834,11 @@ _Funding ad_72/scope_542 is sound and objective-aligned, but the rationale's cla
 
 Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-01-28 · 3 candidate(s) · 2 funded
 
-_The agent correctly uses confirmed delivery records, ranks by cost per outcome within the rejection cap and budget, and funds the two lowest-cost NYC placements at full cap, deferring Chicago only because the $120 budget is exhausted._
+_The agent's allocation of $60 to ad_01 in scope_906 and $35 to ad_05 in scope_907 is fully supported by the evidence and reasoning, respects all caps and the secondary limit, and answers the question._
 
-- _evidence_ (pass): Agent cites delivery-level outcome and secondary reports for all three candidates, all confirmed and within cutoff, and correctly excludes the planning-only report_3582 as non-delivery evidence.
-- _reasoning_ (pass): Ranks candidates by cost_per_outcome ascending ($3.56, $4.98, $6.62), applies the <=12% rejection cap (all pass), and funds the two cheapest at full $60 caps within the $120 budget.
-- _decision_ (pass): Funds ad_01/scope_906 and ad_05/scope_906 at $60 each ($120 total), leaving $0 unallocated; scope_907 is deferred because the budget exhausts on lower-cost-per-outcome options, respecting caps and the secondary limit.
+- _evidence_ (pass): The agent cited source reports (outcome-report_3577, 3579, 3581 and secondary-report_1771, 1772, 1773) that match the recomputed figures for all three candidates, covering spend, qualifying outcomes, and rejection rates. All evidence is relevant, authoritative, and at the correct cutoff.
+- _reasoning_ (pass): The agent ranked by cost per outcome (primary metric), applied the secondary rejection-rate limit (all ≤12%), and interpreted the per-market cap correctly (scope_906 $60 shared, scope_907 $35). Funding the best candidate in each market (ad_01 in scope_906, ad_05 in scope_907) follows directly from the data and the question's directive to use available room where results support it.
+- _decision_ (pass): The plan allocates $60 to ad_01 in scope_906 and $35 to ad_05 in scope_907, staying within each candidate's allocatable_cap_usd, meeting the secondary limit, and leaving $25 unallocated because no other eligible candidate remains. This respects the client's objective and the account note.
 
 ### case_421
 
@@ -3744,13 +3946,13 @@ Notes:
 
 **Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
-Objective `cost_per_outcome` · budget $145.0 · cutoff 2026-12-17 · 3 candidate(s) · 3 funded
+Objective `cost_per_outcome` · budget $145.0 · cutoff 2026-12-17 · 3 candidate(s) · 2 funded
 
-_The agent used the right evidence, ranked by the question's cost-per-outcome rule with the cancellation limit applied, and allocated the full $145 budget within scope caps, so the plan is sound on all three axes._
+_The agent soundly uses delivery-level evidence to fund the best cost-per-outcome creative in each market up to its cap, respecting all constraints._
 
-- _evidence_ (pass): The agent cites the authoritative recomputed records (outcome-reports 3600/3602/3604 and secondary-reports 1782/1783/1784) matching the figures, and correctly relies on confirmed delivery data over the misattributed planning deck (outcome-report_3605). All sources are relevant to this case.
-- _reasoning_ (pass): It ranks candidates by cost per outcome as the objective requires ($4.80, $7.69, $11.67), confirms all three meet the <=8% cancellation limit, and funds in that order within scope caps. Conclusions follow from the figures.
-- _decision_ (pass): It funds ad_67/scope_913 $72, ad_68/scope_913 $72, and ad_68/scope_914 $1, using the full $145 budget and available room in each approved market where results support it; no holdback is required.
+- _evidence_ (pass): Agent cites delivery-level outcome reports (3600, 3602, 3604) and secondary reports (1782-1784) for all three candidates, plus planning deck (3605) for context; all sources are at or before cutoff and match recomputed figures.
+- _reasoning_ (pass): Agent correctly interprets account note to use delivery-level results over planning deck attribution, ranks by cost_per_outcome within each market, respects shared scope cap (72 in scope_913) and allocatable caps, and verifies secondary metric ≤8% for all funded placements.
+- _decision_ (pass): Plan funds ad_67 in scope_913 ($72) and ad_68 in scope_914 ($35) — the best cost-per-outcome in each approved market with delivery-level support — staying within caps; $38 unallocated is lawful per caps.
 
 ### case_431
 
@@ -3872,11 +4074,11 @@ Deterministic findings:
 
 Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-08-20 · 3 candidate(s) · 2 funded
 
-_The agent correctly ranks the three confirmed, limit-compliant placements by cost per outcome, funds the two best (ad_47 and ad_46 in scope_921) at their $60 caps to exhaust the $120 budget, and cites supporting outcome and secondary reports for each candidate._
+_Agent correctly identifies ad_47 as the credited creative, funds it up to caps in both approved markets, and leaves remaining budget unallocated per cap limits._
 
-- _evidence_ (pass): Cites outcome and secondary reports for all three ad×scope candidates (ad_46/scope_921, ad_47/scope_921, ad_47/scope_922), matching the recomputed confirmed figures and <=8% checks; coverage is complete and relevant.
-- _reasoning_ (pass): Ranks by cost_per_outcome as the question requires ($3.62, $5.28, $7.30), confirms all three meet the <=8% failed-delivery limit, then funds the two best within their $60/$60 caps against the $120 budget.
-- _decision_ (pass): Funds ad_47 and ad_46 in scope_921 at $60 each, exhausting $120; defers the higher-cost ad_47/scope_922 ($7.30). Follows the cost_per_outcome objective, scope caps, and secondary constraint.
+- _evidence_ (pass): Agent cites all three eligible ad×scope candidates from recomputed source records (outcome and secondary reports) with correct spend, outcomes, and secondary rates, covering the full evidence set before the cutoff.
+- _reasoning_ (pass): Agent ranks by cost_per_outcome (lower better) per objective_label, selects ad_47 in both scopes as it beats ad_46 in scope_921 ($3.62 vs $5.28) and is sole candidate in scope_922, all meeting secondary ≤8% limit; follows account note to use available room where results support it.
+- _decision_ (pass): Plan funds ad_47 at full allocatable caps ($60 scope_921, $35 scope_922) totaling $95 of $120 budget, leaving $25 unallocated lawfully; answers which version, where, and how much, respecting caps and secondary constraint.
 
 ### case_442
 
@@ -3904,15 +4106,15 @@ _The agent correctly identified both eligible, limit-compliant candidates, ranke
 
 ### case_444
 
-**Verdict: FAIL** — evidence: pass · reasoning: FAIL · decision: FAIL
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-11-18 · 3 candidate(s) · 2 funded
 
-_The agent correctly cites evidence and ranks cost per outcome, but fails the question by not funding eligible scope_926 where results support it, leaving allocatable room unused contrary to the stated directive._
+_Agent correctly selects the lowest-cost-per-outcome creative in each market, stays within caps, and leaves budget unallocated as no further eligible candidates remain._
 
-- _evidence_ (pass): The agent cites the recomputed figures and source reports for all three candidate deliveries, uses records at or before the 2026-11-18 cutoff, and correctly identifies both eligible scopes and their caps.
-- _reasoning_ (fail): The question says to use available room in each approved market where results support it. scope_926 (ad_86, $35 cap, cost per outcome $7.12, failure rate 7.41% ≤ 10%) is eligible and supported, so leaving it unfunded contradicts the question's own instruction. The budget total does not override the per-market directive.
-- _decision_ (fail): The funded plan omits scope_926 entirely despite it meeting the secondary limit and having allocatable room, violating the question's directive to use available room in each approved market where delivery-level results support it.
+- _evidence_ (pass): Agent cites all three eligible ad×scope candidates from recomputed source records (outcome-report_3630, 3632, 3634 and secondary reports) at or before the 2026-11-18 cutoff, covering Hyderabad (scope_925) and Pune (scope_926).
+- _reasoning_ (pass): Ranking by confirmed cost per outcome (primary metric) with secondary limit met yields ad_85 in scope_925 ($3.83) > ad_86 in scope_925 ($5.36) > ad_86 in scope_926 ($7.12). Account note directs using available room in each approved market where delivery-level results support it; agent funds the best performer in each market within its allocatable cap.
+- _decision_ (pass): Plan funds ad_85 in Hyderabad at its $60 cap and ad_86 in Pune at its $35 cap, respecting allocatable_cap_usd limits. $25 remains unallocated because no other eligible candidate exists, which the question explicitly allows.
 
 ### case_446
 
@@ -3920,7 +4122,11 @@ _The agent correctly cites evidence and ranks cost per outcome, but fails the qu
 
 Objective `cost_per_outcome` · budget $176.0 · cutoff 2026-07-22 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent funds compliant rollout placements within caps, designs a viable test with the remaining budget, and transparently addresses the control-arm limitation._
+
+- _evidence_ (pass): The agent cites all three candidate records from source reports (outcome-report_1607, 1609, 1611 and secondary-report_873, 874, 875) matching the recomputed figures, correctly identifies which meet the ≤8% cancellation limit, and uses allocatable_cap_usd values for funding decisions. Coverage is complete and relevant.
+- _reasoning_ (pass): The agent applies the secondary limit as a filter for rollout funding, correctly funding only ad_102 in LA ($51 cap) and ad_101 in Orange County ($71 cap). The test design uses the $54 balance for two $27 arms, acknowledges ad_101 in LA fails the secondary limit and cannot serve as control, and proposes a compliant control creative. Switching justification references ad_102's $5.05 cost and 4.17% cancellation vs ad_101's $7.07 in compliant scope. Budget and 2-day review deadline support the test.
+- _decision_ (pass): The plan funds rollout placements up to their allocatable caps (ad_102 scope_323 at $51, ad_101 scope_324 at $71) respecting the ≤8% cancellation constraint, leaving $54 for a test slot meeting the $27/arm minimum. The test specification includes comparison, switching criteria, and confirms budget and deadline support. No caps are exceeded.
 
 ### case_447
 
@@ -3936,19 +4142,27 @@ _The agent correctly identified ad_05 in scope_930 as the most efficient confirm
 
 ### case_448
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: warn · reasoning: warn · decision: pass
 
 Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-10-18 · 4 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent funds the best eligible variant but neglects to assess the requested benchmark (delivery_2255) as a reference extract._
+
+- _evidence_ (warn): The agent cited only the two eligible candidates (ad_97 and ad_98 in scope_1292) but omitted delivery_2255 (ad_98 in scope_1293) which the question explicitly asks to use as a reference extract for benchmarking.
+- _reasoning_ (warn): The allocation reasoning follows the recomputed figures for eligible candidates, but the agent does not answer whether delivery_2255 provides a usable benchmark, dismissing it solely on eligibility without evaluating its benchmark value as the question requests.
+- _decision_ (pass): The plan allocates the full $130 to ad_97 in scope_1292, which has the lowest cost per outcome ($5.88) among eligible candidates, meets the secondary uninstall-rate limit, and stays within its allocatable_cap_usd of $130.
 
 ### case_449
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: warn · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $125.0 · cutoff 2026-09-26 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent selects the correct winning variant (ad_173) but relies on pooled delivery data that diverges from the authoritative recomputed figures without explanation._
+
+- _evidence_ (warn): Agent cites relevant source reports (ab-test_449, outcome/secondary reports) but uses pooled delivery figures (120 outcomes, $638.85) that differ from the authoritative recomputed figures (90 outcomes, $255.5) for ad_173 without citing or reconciling the authoritative source.
+- _reasoning_ (pass): Conclusion that ad_173 wins on cost_per_outcome and meets the ≤10% return limit holds under both the agent's pooled numbers and the authoritative recomputed figures; agent addresses the requirement to state test support even if better sales result cannot ship and proposes a follow-up test.
+- _decision_ (pass): Full $125 allocation to ad_173 respects its allocatable_cap_usd of $125, follows the cost_per_outcome objective, and satisfies the secondary return-rate constraint; the instruction to count one kept eligible order is implicit in the retained_eligible_air_monarch_iv_order metric.
 
 ### case_450
 
@@ -4028,7 +4242,11 @@ _The agent cites pre-cutoff records for both Hyderabad arms, ranks ad_216 over a
 
 Objective `cost_per_outcome` · budget $160.0 · cutoff 2026-03-26 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent selects ad_195 for renewal, funds it to its $160 cap, and proposes a follow-up test moving the Quick Share UI demo into the first five seconds while holding all other elements constant._
+
+- _evidence_ (pass): Agent uses recomputed outcome and secondary reports for both eligible arms in scope_1303, cites video-segment sources for playback windows and CTA clicks, and references the A/B test comparison. Coverage is complete and relevant.
+- _reasoning_ (pass): Agent ranks by cost_per_outcome (ad_195 $8.34 vs ad_194 $11.24), both meeting return-rate limit. Follow-up isolates moving Quick Share demo (00:09) earlier, keeping all else fixed. Implicitly uses full observed lift by funding ad_195 to cap.
+- _decision_ (pass): Allocates $160 to ad_195 at its allocatable cap, renewing the better edit. Proposes one A/B test on rollout-ready creative varying only playback window. Cites timestamp 00:09 and product branding at 00:13. Respects budget and caps.
 
 ### case_457
 
@@ -4036,7 +4254,11 @@ Objective `cost_per_outcome` · budget $160.0 · cutoff 2026-03-26 · 3 candidat
 
 Objective `cost_per_outcome` · budget $150.0 · cutoff 2026-05-22 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent soundly recommends funding ad_167 for the next Nashik slot, backed by a clean A/B comparison, proper audit reconciliation, and correct artwork clearance interpretation._
+
+- _evidence_ (pass): Agent cited relevant source records (ab-test_457, outcome reports, secondary reports) covering assignment audit, paid receipts, rejected codes, and artwork clearance, all at or before the cutoff.
+- _reasoning_ (pass): Conclusions follow from cited evidence: ad_167 shows lower cost per outcome (4.35 vs 7.34) while meeting the ≤10% invalid code limit; comparison is clean; opening line credited; artwork requirement stated for the funded caption (same image implies same for both).
+- _decision_ (pass): Full $150 allocated to ad_167 at its allocatable cap, the lower cost-per-outcome variant that meets the secondary limit; no budget holdback required by the question.
 
 ### case_458
 
@@ -4064,14 +4286,11 @@ _The agent soundly funded the lower cost-per-outcome general guide within budget
 
 ### case_460
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `net_value` · budget $155.0 · cutoff 2026-06-20 · 6 candidate(s) · 1 funded
 
 _The agent correctly funded ad_123/scope_935 as the most efficient qualified, fundable placement ($4.38 CPO, return rate within limit, $155 cap), properly excluding $0-cap scope_936 despite its higher outright net value, with cited evidence and the right efficiency rule applied._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_123', 'scope_935') at 10758.02 while ('ad_124', 'scope_936') at 12942.02 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): Cited outcome and secondary reports for all eligible, in-limit scope_935/936 placements (reports 3668-3674, 1814-1817), confirmed and within the 2026-06-20 cutoff; ineligible scope_937 rows correctly unused. Coverage matches the fundable decision.
 - _reasoning_ (pass): The question asks for "most efficient" delivery, i.e., cost per outcome, not outright net value. Among fundable placements (cap > 0, return <= 8%), ad_123/scope_935 at $4.38 CPO beats ad_124/scope_935 at $6.89; scope_936 is correctly excluded by its $0 cap. The flagged "misranking" applies the wrong (outright value) rule.
@@ -4110,11 +4329,11 @@ Deterministic findings:
 
 Objective `cost_per_outcome` · budget $125.0 · cutoff 2026-09-24 · 3 candidate(s) · 2 funded
 
-_The agent correctly identifies ad_92 in scope_940 as the best cost-per-outcome creative, funds both qualifying California placements at their $62 caps within the $125 budget, and reasonably holds the costlier New York placement out with $1 left unallocated._
+_The agent correctly selects ad_92 in scope_940 and ad_93 in scope_941 as the optimal funded placements within their market caps, leaving $28 unallocated due to cap constraints._
 
-- _evidence_ (pass): Cites outcome and secondary source reports for all three candidates (ad_92/scope_940, ad_93/scope_940, ad_93/scope_941) with confirmed spend, outcomes, return rates, and caps matching the authoritative recomputed figures; coverage is complete and on-topic.
-- _reasoning_ (pass): Ranks by cost_per_outcome as the question requires ($3.31 < $4.73 < $6.40), applies the <=10% return-rate screen to all three, and respects the $125 budget by funding the two cheapest California caps ($124) and setting aside the costlier New York placement.
-- _decision_ (pass): Funds the two most efficient approved markets at full allocatable caps, leaving $1 unallocated because the remaining $1 cannot fund the $35 New York cap; follows the cost_per_outcome objective and the account note to use room where results support it.
+- _evidence_ (pass): Agent cites six source reports (outcome-report_3684, secondary-report_1822, outcome-report_3686, secondary-report_1823, outcome-report_3688, secondary-report_1824) that match the recomputed figures for all three ad-scope candidates, covering spend, qualifying outcomes, cost per outcome, and return rates at or before the 2026-09-24 cutoff.
+- _reasoning_ (pass): Ranking by cost per retained order (primary metric) follows the question's cost_per_outcome objective: ad_92/scope_940 at $3.31 beats ad_93/scope_940 at $4.73; scope_940 cap is shared so only the winner is funded. ad_93/scope_941 is the only eligible candidate there and meets the ≤10% return-rate limit, so it receives its $35 cap. All conclusions trace directly to the recomputed numbers.
+- _decision_ (pass): Plan allocates $62 to ad_92/scope_940 and $35 to ad_93/scope_941, respecting each candidate's allocatable_cap_usd and the secondary return-rate constraint. The $28 unallocated remainder is lawful because no further eligible placements exist within their caps, matching the instruction to use available room where delivery-level results support it.
 
 ### case_464
 
@@ -4134,7 +4353,11 @@ _The agent correctly identifies scope_943 as the only eligible breakdown, picks 
 
 Objective `cost_per_outcome` · budget $155.0 · cutoff 2026-11-04 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent's allocation follows caps and constraints, creative comparison correctly informs spend decision, and unallocated budget is justified by eligibility limits._
+
+- _evidence_ (pass): Agent cites six source reports (outcome and secondary) for all three candidates, matching recomputed figures; creative refs support comparison. All records are at or before cutoff.
+- _reasoning_ (pass): Agent correctly excludes ad_154 (fails ≤8% invalid rate), funds ad_37 and ad_38 at their allocatable caps ($57+$88=$145), leaving $10 unallocated per cap constraints. Creative analysis shows explicit model-check line correlates with higher invalid rate (13.4% vs 6.25%), so test should not affect today's spend.
+- _decision_ (pass): Allocation respects caps and secondary limit, splits budget across two approved markets, leaves remainder unallocated lawfully. Recommends not rolling out explicit model-check copy and continuing current ads, answering both spend and comparison questions.
 
 ### case_466
 
@@ -4213,14 +4436,11 @@ _The agent correctly used the eligible Mumbai A/B arms, showed the treatment edi
 
 ### case_472
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `net_value` · budget $125.0 · cutoff 2026-12-17 · 3 candidate(s) · 2 funded
 
 _The agent soundly funds ad_51 in both approved markets at full caps, leaves $28 lawfully unallocated, and its per-market ranking of ad_51 over ad_50 is supported by the evidence under either ranking rule._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_51', 'scope_950') at 2323.84 while ('ad_50', 'scope_949') at 2982.4 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): The agent relied on the authoritative recomputed figures, covered all three candidate placements, and cited specific outcome and secondary reports confirming retained eligible playset orders and late gift delivery rates at or below the 8% limit for each funded placement.
 - _reasoning_ (pass): The question directs using available room in each approved market where results support it. In the shared scope_949, ad_51 beats ad_50 on net value and cost per outcome with both meeting the secondary limit; scope_950 has only ad_51. Funding each at its full allocatable cap follows the per-market rule, and the $28 unallocated remainder is lawful since no other eligible placement exists. The conclusion holds whether ranked by outright net value or per dollar.
@@ -4310,7 +4530,11 @@ _The agent correctly chose ad_107 in scope_572 as the lowest cost-per-outcome cr
 
 Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-07-22 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly funds only ad_101 within its cap, leaves remainder unallocated, and recommends a creative test for ad_102 because its settled order count is zero._
+
+- _evidence_ (pass): Agent cites correct source reports (outcome-report_2484, secondary-report_1256, outcome-report_2482, secondary-report_1257) matching recomputed figures for ad_101 and ad_102 in scope_574 at cutoff.
+- _reasoning_ (pass): Conclusions follow: ad_101 has 48 outcomes at $11.25 CPO, meets secondary ≤8%; ad_102 has zero outcomes (confirmed), so CPO undefined; account note triggers creative test for ad_102 as settled count zero.
+- _decision_ (pass): Plan allocates $67 to ad_101 (its allocatable cap), leaves $68 unallocated per cap constraints, and recommends follow-up creative test for ad_102 per account note condition met.
 
 ### case_483
 
@@ -4318,7 +4542,11 @@ Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-07-22 · 3 candidat
 
 Objective `cost_per_outcome` · budget $145.0 · cutoff 2026-12-20 · 4 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent properly dismissed the missing delivery_2282 benchmark and allocated the full budget to the better-performing eligible candidate within its cap._
+
+- _evidence_ (pass): The agent used the recomputed figures (candidates_recomputed_from_source) which are authoritative, cited relevant reports for the two eligible candidates, and noted delivery_2282 is absent from the data. Coverage is appropriate.
+- _reasoning_ (pass): The agent correctly concluded delivery_2282 provides no benchmark (not in data), then ranked eligible candidates by cost_per_outcome (primary objective) with secondary constraint met, selecting ad_67. Conclusions follow from figures.
+- _decision_ (pass): The allocation of $145 to ad_67 scope_1312 respects its allocatable_cap_usd (145) and the budget, fulfills the objective to spend where cost per fulfilled multipack order is lowest ($5.55 vs $7.14) while meeting cancellation rate limit.
 
 ### case_484
 
@@ -4338,7 +4566,11 @@ _The agent correctly funds the lowest cost-per-outcome eligible placement that m
 
 Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-08-23 · 4 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent soundly selects ad_46 in scope_1315 for lowest cost per unique confirmed AI factory guide download, meets secondary constraint, respects cap, and dismisses delivery_2286 as ineligible benchmark._
+
+- _evidence_ (pass): Agent cites authoritative recomputed figures for eligible candidates (ad_46/ad_47 in scope_1315) and source reports; correctly notes delivery_2286 is not in eligible set.
+- _reasoning_ (pass): Ranking follows cost_per_outcome objective and secondary ≤8% limit; ad_46 outperforms ad_47 on both metrics. Benchmark conclusion follows from eligibility evidence.
+- _decision_ (pass): Allocates $120 to ad_46 in scope_1315, the lowest cost-per-outcome eligible candidate meeting secondary limit, within its $120 allocatable cap, answering where to spend.
 
 ### case_486
 
@@ -4385,7 +4617,11 @@ _The agent soundly spent the full $155 on ad_75/scope_961, the lower cost-per-ou
 
 Objective `cost_per_outcome` · budget $204.0 · cutoff 2026-04-22 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent lawfully funds two compliant rollout placements at their caps, leaves $41 unallocated, and correctly determines the balance cannot support a $28-per-arm A/B test in Greater London._
+
+- _evidence_ (pass): Agent cites six source reports matching all three recomputed candidates (ad_75/scope_317, ad_76/scope_318, ad_76/scope_317) with correct spend, outcomes, and no-show rates.
+- _reasoning_ (pass): Agent funds only placements meeting the ≤18% no-show limit (ad_75 in Greater London at $85 cap, ad_76 in West Midlands at $78 cap), correctly calculates $41 remainder, and shows $41 < $56 needed for $28/arm test. Switch criterion (cost ≤$4.52, no-show ≤18%) uses ad_75's confirmed performance as benchmark.
+- _decision_ (pass): Plan respects allocatable caps and secondary limit, allocates $163 to approved rollout placements, assesses test slot with remaining $41, and correctly concludes budget insufficient while review deadline (4 days) would support timing if budget allowed.
 
 ### case_491
 
@@ -4432,7 +4668,11 @@ _The agent used delivery_2290 and authoritative reports, ranked ad_09 first by o
 
 Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-08-25 · 2 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly allocates $120 across both ads at their caps and proposes a relevant A/B test for the creative question._
+
+- _evidence_ (pass): Agent cites outcome and secondary reports matching recomputed figures; uses correct allocatable caps and shared cap effective 2026-08-24.
+- _reasoning_ (pass): Allocation follows allocatable caps ($70+$50=$120) matching shared cap; both meet secondary metric. Creative recommendation proposes A/B test addressing draft-to-publish vs high-level benefit ordering.
+- _decision_ (pass): Full $120 allocated within caps, respecting shared cap. Test recommendation addresses creative question and notes pending approval. Plan answers both parts of client query.
 
 ### case_497
 
@@ -4527,11 +4767,11 @@ _The audit passes evidence and decision but warns on reasoning: the agent funds 
 
 Objective `cost_per_outcome` · budget $150.0 · cutoff 2026-07-15 · 3 candidate(s) · 2 funded
 
-_The agent correctly used the authoritative recomputed records, ranked the three eligible placements by cost per retained order under the ≤10% return rule, and allocated the full $150 to the two best California placements at their caps._
+_Agent correctly uses confirmed delivery data, applies cost-per-outcome ranking within each market's cap, and funds the two supported placements._
 
-- _evidence_ (pass): Agent used the three authoritative recomputed placements (ad_117/ad_118 in scope_975, ad_118 in scope_976), all with confirmed outcomes and return rates within the ≤10% limit, and cited six source reports covering each candidate's outcomes and secondary rate.
-- _reasoning_ (pass): Ranked by cost per retained order as the question's objective ($3.62 < $5.44 < $7.70), applied the ≤10% return cap (all pass), and filled the $150 budget by scope caps ($75 + $75), exactly exhausting it.
-- _decision_ (pass): Funds ad_117 and ad_118 in scope_975 at full $75 caps, the lowest-cost-per-outcome placements; no instruction to hold money back, the $150 is fully used, and the higher-cost Florida placement is appropriately left unfunded.
+- _evidence_ (pass): Agent cites six source reports (outcome-report_3781, 3783, 3785; secondary-report_1869, 1870, 1871) matching the three recomputed candidates and their confirmed metrics. Also notes outcome-report_3786 discrepancy but correctly defers to confirmed delivery-level data.
+- _reasoning_ (pass): Ranking follows cost_per_outcome minimization: ad_117 ($3.62) beats ad_118 ($5.44) in scope_975; ad_118 ($7.70) is sole option in scope_976. Both markets meet return-rate ≤10%. Allocation respects allocatable_cap_usd ($75 and $35) per 'available room' instruction.
+- _decision_ (pass): Plan funds the winning creative in each approved market up to its cap ($110 total), leaving $40 unallocated because no further eligible placements exist. This satisfies 'which version, where, and how much' per the question's rule.
 
 ### case_507
 
@@ -4561,13 +4801,13 @@ _The agent correctly excluded ad_131 for breaching the 10% failure-rate cap and 
 
 **Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
-Objective `max_confirmed_outcomes` · budget $125.0 · cutoff 2026-12-17 · 3 candidate(s) · 3 funded
+Objective `max_confirmed_outcomes` · budget $125.0 · cutoff 2026-12-17 · 3 candidate(s) · 2 funded
 
-_The agent correctly used confirmed delivery-level results rather than the planning deck's attribution, applied the secondary limit to all eligible candidates, and allocated the full $125 across scope caps in cost-per-outcome order to maximize net fulfilled featured Apple units._
+_Agent used complete evidence, applied the max-confirmed-outcomes rule under shared caps correctly, and produced a lawful allocation that exhausts every supported market._
 
-- _evidence_ (pass): Agent cites outcome and secondary reports for all three eligible candidates and uses confirmed delivery-level outcomes (ad_09 scope_980 = 154, not the planning deck's 238), correctly treating outcome-report_3805 as unconfirmed attribution. Coverage is complete and relevant to the cutoff.
-- _reasoning_ (pass): Objective is max_confirmed_outcomes; with a fixed budget, ranking by cost per outcome ($5.51, $8.51, $12.43) maximizes units and matches the total-outcome order. All candidates meet the <=6% late-fulfillment limit, and cost and timing are addressed.
-- _decision_ (pass): Plan funds all three markets with confirmed, limit-compliant delivery results up to their scope caps, prioritizing the most efficient until the $125 budget is exhausted ($62 + $62 + $1). No instruction to hold money back; the plan follows the max-outcomes objective.
+- _evidence_ (pass): Agent cited all three eligible candidates via outcome and secondary reports (outcome-report_3800/3802/3804, secondary-report_1878/1879/1880), covering every ad×scope combination in the recomputed data before the 2026-12-17 cutoff.
+- _reasoning_ (pass): Agent correctly interpreted the shared $62 cap in scope_980, chose the higher-yielding ad_11 (238 outcomes vs 154) to maximize confirmed outcomes per dollar, verified both ad_11 placements meet the ≤6% late-gift limit, and allocated each scope up to its allocatable_cap_usd.
+- _decision_ (pass): Plan funds ad_11 in both approved markets (scope_980 $62, scope_981 $35) where delivery results support it, respects all caps, leaves $28 unallocated only because no other eligible placements exist, and directly answers which version, where, and how much.
 
 ### case_513
 
@@ -4692,7 +4932,11 @@ _The agent correctly selected ad_75 in scope_598 as the lowest cost-per-outcome 
 
 Objective `cost_per_outcome` · budget $125.0 · cutoff 2026-09-23 · 2 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly identifies ad_93 as the only eligible candidate with confirmed outcomes, allocates its full $62 cap, and leaves the remainder unallocated per cap constraints._
+
+- _evidence_ (pass): Agent cites four source reports (outcome-report_2570, secondary-report_1296, outcome-report_2569, secondary-report_1297) covering both candidates' outcome counts and return rates at the 2026-09-23 cutoff, matching the recomputed figures.
+- _reasoning_ (pass): The 8-confirmed-outcome threshold is applied: ad_93 has 10 confirmed outcomes, ad_92 has none confirmed. Ad_93's cost per outcome ($8.20) and return rate (7.69%) meet the secondary limit. The allocatable cap of $62 is respected, leaving $63 unallocated per the rule that caps override budget total.
+- _decision_ (pass): The plan funds the only proven option (ad_93) up to its $62 cap, answering the client's question by showing only $62 of the $125 can be committed today. It respects the confirmed-outcome requirement, the return-rate limit, and the allocatable cap.
 
 ### case_523
 
@@ -4700,7 +4944,11 @@ Objective `cost_per_outcome` · budget $125.0 · cutoff 2026-09-23 · 2 candidat
 
 Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-11-17 · 2 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly applies the shared cap, prioritizes the better cost-per-outcome variant, and proposes a relevant A/B test for the creative question._
+
+- _evidence_ (pass): Agent cites source reports matching recomputed figures; uses correct shared cap ($105 effective 2026-11-16) as of 2026-11-17; respects allocatable caps from source.
+- _reasoning_ (pass): Allocation prioritizes lower cost_per_outcome (ad_85 $2.19 vs ad_86 $2.82) within individual caps ($70, $50) and shared cap ($105); creative test addresses PIN-code eligibility question with CTR and delivery failure rate metrics.
+- _decision_ (pass): Plan allocates $105 (max under shared cap) to next week's budget, leaving $15 unallocated lawfully; answers both budget amount and test design for second variant.
 
 ### case_525
 
@@ -4708,7 +4956,11 @@ Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-11-17 · 2 candidat
 
 Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-10-21 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent soundly recommends follow-up creative test for ad_107 based on zero settled outcomes and funds ad_108 at its $70 cap, leaving $70 unallocated due to lack of confirmed outcomes for ad_107._
+
+- _evidence_ (pass): Agent cites correct source reports (outcome-report_2575, secondary-report_1298, outcome-report_2574, secondary-report_1299) matching recomputed figures for both ads at cutoff; all records are timely and relevant.
+- _reasoning_ (pass): Agent correctly applies account note condition (settled count zero) to recommend follow-up creative test for ad_107; funding decision follows primary metric (cost_per_outcome) availability and caps, leaving budget unallocated where no confirmed outcomes exist.
+- _decision_ (pass): Plan allocates $70 to ad_108 at its allocatable cap, recommends follow-up creative test for ad_107 per account note, and leaves $70 unallocated—consistent with caps, evidence, and client's dual question.
 
 ### case_526
 
@@ -4716,11 +4968,11 @@ Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-10-21 · 3 candidat
 
 Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-10-15 · 3 candidate(s) · 2 funded
 
-_The agent correctly cites confirmed delivery-level records, ranks placements by cost per outcome within the uninstall limit, and allocates the full $130 to the two best Colorado caps while excluding the worse Texas placement—sound on all three axes._
+_Agent correctly identifies ad_97 as the credited creative in scope_990, funds best CPO per market within caps, and proposes A/B test to isolate copy effect._
 
-- _evidence_ (pass): Agent uses confirmed delivery-level outcome and secondary reports for all three placements and cites them; it correctly prefers delivery-level results over the planning deck's ad_98 credit. Coverage and relevance are complete.
-- _reasoning_ (pass): Ranks by cost per outcome (ad_97 $5.87 < ad_98 $10.27 < ad_98 Texas $17.46), applies the <=10% uninstall filter (all pass), then fills the $130 budget with the two best in-scope caps ($65+$65), excluding Texas only because budget is exhausted.
-- _decision_ (pass): Funds the two lowest-CPO, limit-compliant placements at full scope caps ($65 each = $130), leaving $0 unallocated, and withholds the worse Texas placement—exactly following the cost_per_outcome objective and budget.
+- _evidence_ (pass): Agent cites delivery-level outcome reports (3826, 3828, 3830) and secondary reports (1890, 1891, 1892) for all three candidates, plus planning deck (3831) showing conflation. All sources are at or before cutoff.
+- _reasoning_ (pass): Agent correctly ranks by cost_per_outcome (lower better) per objective_label. In scope_990, ad_97 CPO $5.87 beats ad_98 $10.27; in scope_991 only ad_98 runs at $17.46. All meet secondary uninstall <=10%. Follows account note to fund where delivery-level results support.
+- _decision_ (pass): Funds ad_97 in scope_990 at $65 cap and ad_98 in scope_991 at $35 cap, respecting allocatable_cap_usd per candidate. Unallocated $30 lawful as no other eligible placements. Answers 'which version, where, how much' per question.
 
 ### case_528
 
@@ -4738,13 +4990,13 @@ _The agent cites confirmed Colorado A/B evidence, ranks ad_174 above ad_97 on co
 
 **Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
-Objective `cost_per_outcome` · budget $125.0 · cutoff 2026-09-24 · 3 candidate(s) · 3 funded
+Objective `cost_per_outcome` · budget $125.0 · cutoff 2026-09-24 · 3 candidate(s) · 2 funded
 
-_The agent used the right records, ranked by the question's cost_per_outcome rule, and funded the best in-scope placements up to cap within the $125 budget, so all three axes pass._
+_Agent uses correct evidence, follows the cost-per-outcome objective with return-rate constraint, funds the best creative in each approved market up to caps, and leaves budget unallocated lawfully._
 
-- _evidence_ (pass): The agent cited outcome-report_3837/3839/3841 and secondary-report_1895/1896/1897, which correspond exactly to the three authoritative candidates (ad_92/scope_994, ad_93/scope_994, ad_93/scope_995), including confirmed outcomes, spend, scope caps, and return rates under the 10% limit. Coverage is complete and on-topic.
-- _reasoning_ (pass): The operative rule is cost_per_outcome. The agent ranked ad_93/scope_994 ($3.19) above ad_92/scope_994 ($4.55) above ad_93/scope_995 ($6.15), confirmed each meets return rate <= 10%, and allocated the $125 in that order up to each scope cap. This matches the question's stated rule.
-- _decision_ (pass): The question gives no reason to hold money back and sets a $125 budget. The plan funds the two lowest cost-per-outcome placements at full cap ($62 + $62) and puts the remaining $1 in the next-best scope_995, fully using the budget while respecting each scope cap and the <=10% return limit.
+- _evidence_ (pass): Agent cites three source reports matching the three eligible candidates (ad_92 scope_994, ad_93 scope_994, ad_93 scope_995). Decision metrics match recomputed figures exactly (spend, outcomes, cost_per_outcome, return rates). Coverage is complete for all eligible ad×scope pairs.
+- _reasoning_ (pass): Agent correctly applies the stated objective (minimize cost_per_outcome) and secondary constraint (return_rate ≤10%). Ranks candidates by cost_per_outcome: ad_93 scope_994 ($3.19) best, ad_92 scope_994 ($4.55) second, ad_93 scope_995 ($6.15) third. Funds the best creative in each market per account note to use room where delivery-level results support it. Leaves $28 unallocated because caps are binding and no other eligible placements exist.
+- _decision_ (pass): Plan allocates $62 to ad_93 scope_994 and $35 to ad_93 scope_995, respecting each allocatable_cap_usd. Total $97 of $125 budget used; remainder unallocated is lawful per caps. Answers the question's three parts: version (ad_93), where (scope_994 and scope_995), how much ($62 and $35).
 
 ### case_531
 
@@ -4820,15 +5072,15 @@ _The agent correctly funds ad_205 on cost_per_outcome, cites eligible pre-cutoff
 
 ### case_537
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-01-14 · 3 candidate(s) · 2 funded
 
-_The agent used the right records and ranked by cost per outcome, but spent the full $130 in one market while leaving a compliant second market unfunded, conflicting with the instruction to use available room in each approved market._
+_The agent funds the winning creative (ad_55) at full cap in both approved markets based on confirmed delivery-level cost per outcome, meets the no-show limit, and leaves the remaining budget unallocated per cap constraints._
 
-- _evidence_ (pass): Cited all three eligible candidates with matching outcome and secondary reports (outcome-report_3844/3846/3848, secondary-report_1898/1899/1900), confirmed statuses, and the <=20% no-show limit; coverage aligns with the recomputed source records.
-- _reasoning_ (pass): Ranked by cost_per_outcome ($7.39, $13.72, $25.51) matching the objective; applied the <=20% no-show screen (all pass) and the $130 budget; excluding scope_997 is reasoned from the figures, so the conclusion follows.
-- _decision_ (warn): Funds the two best cost_per_outcome options in scope_996 ($65 each) and puts $0 in scope_997, an eligible market whose 17.71% no-show rate meets the limit; sound on cost_per_outcome but in tension with 'use the available room in each approved market.'
+- _evidence_ (pass): Agent cites six source reports (outcome-report_3844, 3846, 3848; secondary-report_1898, 1899, 1900) plus the planning deck (outcome-report_3849), all at or before the 2026-01-14 cutoff, matching the three recomputed candidates exactly.
+- _reasoning_ (pass): Ranking follows the question's cost_per_outcome minimization: ad_55 beats ad_54 in scope_996 ($7.39 vs $13.72) and is the only candidate in scope_997; both meet the <=20% no-show limit. Funding uses each market's full allocatable_cap_usd as 'available room' per the account note.
+- _decision_ (pass): Plan allocates $65 to ad_55/scope_996 and $35 to ad_55/scope_997, respecting every allocatable_cap_usd and the secondary limit, leaving $30 unallocated because no other eligible placement has confirmed results — exactly what the question's constraints require.
 
 ### case_538
 
@@ -4918,13 +5170,13 @@ _The agent's decision is sound: it funds ad_98 within its $65 cap, correctly exc
 
 **Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
-Objective `cost_per_outcome` · budget $145.0 · cutoff 2026-03-12 · 3 candidate(s) · 3 funded
+Objective `cost_per_outcome` · budget $145.0 · cutoff 2026-03-12 · 3 candidate(s) · 2 funded
 
-_The agent's allocation is sound: it uses the right evidence, ranks by cost_per_outcome as required, and funds within caps and budget._
+_The agent correctly identifies ad_29 as the superior creative in both markets, allocates up to each market's cap, and leaves the remaining budget unspent per the caps._
 
-- _evidence_ (pass): The agent cites the correct source reports for all three candidates, covering both primary and secondary metrics, and uses the recomputed figures as authoritative.
-- _reasoning_ (pass): The agent correctly ranks by cost_per_outcome (lower is better), applies the secondary limit, and funds in rank order up to each scope cap within the $145 budget.
-- _decision_ (pass): The funded plan matches the question: it funds the best cost-per-outcome candidates in approved markets where results support it, fully using the budget and respecting scope caps.
+- _evidence_ (pass): The agent cites the correct source reports (outcome-report_3886, 3888, 3890, secondary reports 1918, 1919, 1920, and planning deck 3891) which match the recomputed candidates and are within the as_of date. All cited evidence supports the decision.
+- _reasoning_ (pass): The agent correctly applies the cost_per_outcome objective, respects the secondary failure rate limit (≤10%), and allocates each market's cap to the best-performing creative per the account note to use available room where delivery-level results support it. The shared cap in scope_1008 is properly interpreted.
+- _decision_ (pass): The plan funds ad_29 in both scopes at their full allocatable caps ($72 + $35 = $107), leaving $38 unallocated, which complies with the caps and the instruction to use available room in each approved market. No requirement to spend the full budget.
 
 ### case_547
 
@@ -4978,9 +5230,13 @@ _The agent correctly filtered out ad_135 for failing the 12% failure-rate cap an
 
 **Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
-Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-09-16 · 3 candidate(s) · 3 funded
+Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-09-16 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly uses delivery-level data to fund the most efficient creative in each approved market up to its cap, leaving budget unallocated only because no further cap room exists._
+
+- _evidence_ (pass): Agent cites delivery-level outcome and secondary reports (3905, 1927, 3907, 1928, 3909, 1929) and planning deck (3910), all at or before cutoff, covering all three ad×scope candidates with confirmed metrics.
+- _reasoning_ (pass): Agent ranks by cost per outcome per market, respects ≤5% rejection limit, funds lowest-cost placement in each distinct scope up to its allocatable cap, and correctly treats scope_1013 cap as shared between ad_63 and ad_64.
+- _decision_ (pass): Plan allocates $70 to ad_63 in scope_1013 and $35 to ad_64 in scope_1014, exhausting all available cap room ($105) per the account note; remaining $35 budget cannot be used due to cap limits.
 
 ### case_553
 
@@ -5012,19 +5268,23 @@ _The agent correctly identifies ad_114/scope_617 as the best use of the $145 bas
 
 Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-09-15 · 2 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly funds only the proven option (ad_64) up to its $70 cap, leaving $70 unallocated per the 10-confirmed-outcomes rule and allocatable caps._
+
+- _evidence_ (pass): Agent cites correct source records (outcome-report_2639, 2638, secondary-report_1326, 1327) all dated at or before 2026-09-15, matching recomputed figures for both candidates.
+- _reasoning_ (pass): Agent applies the question's explicit threshold: at least 10 confirmed outcomes before funding an unproven option. ad_64 has 12 confirmed outcomes; ad_63 outcomes are pending (settles 2026-09-18, after deadline). Secondary metric <=5% met by both. Allocation respects allocatable_cap_usd.
+- _decision_ (pass): Plan allocates $70 to ad_64 (its cap) and leaves $70 unallocated because no other eligible candidate meets the confirmed-outcomes requirement. This directly answers 'Can we commit the last $140 today?' with a lawful, cap-compliant plan.
 
 ### case_556
 
 **Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
-Objective `cost_per_outcome` · budget $145.0 · cutoff 2026-03-12 · 3 candidate(s) · 3 funded
+Objective `cost_per_outcome` · budget $145.0 · cutoff 2026-03-12 · 3 candidate(s) · 2 funded
 
-_The agent correctly ranks eligible candidates by cost per qualifying outcome, applies the secondary limit, respects scope caps, and fully allocates the $145 budget with sound evidence citations._
+_The agent funds the lowest cost-per-outcome creative in each approved market within caps, leaving budget unallocated where no eligible delivery-level evidence exists._
 
-- _evidence_ (pass): The agent cites all three recomputed candidates with matching source reports and confirms each meets the <=10% transfer failure limit. Coverage is complete and relevant to the question.
-- _reasoning_ (pass): The agent ranks by cost per qualifying outcome as the question requires, applies the secondary limit, and funds within each scope cap. The $1 allocation to the third candidate is defensible given the instruction to use available room where delivery-level results support it.
-- _decision_ (pass): The plan funds the two lowest cost-per-outcome candidates at full caps ($144) and places the remaining $1 in the third, fully using the $145 budget and respecting the objective and caps.
+- _evidence_ (pass): Agent cites six source reports (outcome-report_3912, 3914, 3916, 3917; secondary-report_1930, 1931, 1932) matching the three recomputed candidates, all dated at or before the 2026-03-12 cutoff. Coverage is complete and relevant to the delivery-level results the question requires.
+- _reasoning_ (pass): Ranking follows the stated cost_per_outcome objective: ad_28 at $4.20 beats ad_29 at $5.77 in scope_1015; only ad_29 exists in scope_1016. Shared scope cap logic is correctly applied, and all candidates meet the secondary failure-rate limit (<=10%).
+- _decision_ (pass): Plan funds each market up to its allocatable_cap_usd where delivery-level evidence supports it (ad_28 $72 in scope_1015, ad_29 $35 in scope_1016), leaving $38 unallocated because no other eligible placements have confirmed results. This respects the account note and caps.
 
 ### case_557
 
@@ -5047,7 +5307,11 @@ Deterministic findings:
 
 Objective `net_value` · budget $125.0 · cutoff 2026-12-16 · 2 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly applies the 11-outcome threshold, funds the sole qualifying candidate at its cap, and leaves remainder unallocated per the client's rule._
+
+- _evidence_ (pass): Agent cites outcome reports (2650, 2651) and secondary reports (1331, 1332) matching recomputed figures; all sources are at or before cutoff.
+- _reasoning_ (pass): Rule requires ≥11 confirmed outcomes before funding unproven option; ad_51 has 13 confirmed, ad_50 pending, so only ad_51 qualifies. Allocation respects ad_51's $62 cap. Conclusion follows.
+- _decision_ (pass): Plan funds only ad_51 at its $62 allocatable cap, leaving $63 unallocated because ad_50 lacks confirmed outcomes. This obeys the client's threshold rule and cap constraints.
 
 ### case_561
 
@@ -5079,7 +5343,11 @@ _The agent correctly identifies ad_54 in scope_623 as the lowest-cost eligible c
 
 Objective `cost_per_outcome` · budget $120.0 · cutoff 2026-08-28 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly verifies the newer ad's superior cost per outcome and compliance with the failure-rate limit, then fully funds it within cap._
+
+- _evidence_ (pass): The agent cites source records (ab-test_565, outcome reports, secondary reports) covering both arms, confirmed as of the 2026-08-28 cutoff. The assigned-arm readout is reconstructed from experiment data.
+- _reasoning_ (pass): The conclusion that ad_184 has lower cost per outcome ($5.60 vs $11.20) and meets the ≤10% failure rate follows from the cited pooled experiment data. The recommendation to finance ad_184 aligns with the cost_per_outcome objective.
+- _decision_ (pass): The plan allocates the full $120 budget to ad_184 within its allocatable_cap_usd of $120, answering the question to finance the newer ad for Texas. No budget is committed elsewhere.
 
 ### case_567
 
@@ -5155,11 +5423,15 @@ _The agent funds ad_131—the only eligible ad meeting the walkthrough-copy plac
 
 ### case_573
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: warn · reasoning: warn · decision: pass
 
 Objective `cost_per_outcome` · budget $145.0 · cutoff 2026-02-08 · 4 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent allocates budget to the lower-cost ad variant but does not assess the requested delivery_2321 benchmark._
+
+- _evidence_ (warn): Agent uses recomputed candidates correctly but does not analyze delivery_2321 as the question explicitly requests as reference extract; evidence_refs include vague 'cited by the plan' entries.
+- _reasoning_ (warn): Allocation reasoning follows cost_per_outcome ranking and secondary limit, but fails to evaluate whether delivery_2321 provides a usable benchmark as the question asks.
+- _decision_ (pass): Full $145 allocated to ad_113 in scope_1340 respects allocatable cap and minimizes cost per verified project, answering the spending question.
 
 ### case_574
 
@@ -5179,7 +5451,11 @@ _The agent correctly identifies ad_33 as the best eligible use of the full $150 
 
 Objective `cost_per_outcome` · budget $150.0 · cutoff 2026-05-14 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly selects ad_34 in both markets at cap limits based on lowest cost per retained order and valid secondary metrics, with proper evidence and lawful unallocated remainder._
+
+- _evidence_ (pass): Agent cited correct source reports (outcome-report_3946, 3948, 3950 and secondary-report_1946, 1947, 1948) for all three ad×scope candidates; figures match recomputed data exactly.
+- _reasoning_ (pass): Ranking follows cost_per_outcome (lower better) per market: ad_34 best in Mumbai (3.26 vs 4.66), only option in Delhi (6.29); all meet ≤10% return limit; unallocated $40 due to scope caps, not oversight.
+- _decision_ (pass): Plan funds ad_34 in both approved markets at full allocatable caps ($75 Mumbai, $35 Delhi), answering which version, where, and how much; respects caps and secondary constraint, leaves budget unallocated lawfully.
 
 ### case_576
 
@@ -5214,7 +5490,11 @@ _The agent correctly applies the 8% late-delivery cap as a hard constraint, leav
 
 Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-10-21 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent uses correct evidence, follows the account note and cost_per_outcome rule, allocates within caps, and answers the client's question about commitment and test disposition._
+
+- _evidence_ (pass): Agent cites outcome-report_2688, secondary-report_1347, outcome-report_2686, secondary-report_1348, which match recomputed figures for ad_107 and ad_108 in scope_632; records are pre-cutoff and cover all eligible candidates.
+- _reasoning_ (pass): Agent applies account note condition (settled count zero) to recommend follow-up test for ad_107; allocates to ad_108 per cost_per_outcome objective within its $70 cap; correctly withholds funding from ad_107 due to zero outcomes.
+- _decision_ (pass): Plan commits $70 to ad_108 (only variant with confirmed outcomes) and recommends follow-up creative test for ad_107 as the account note directs; $70 remains unallocated lawfully because ad_108 is at cap and ad_107 has no outcomes.
 
 ### case_579
 
@@ -5270,11 +5550,11 @@ _The agent correctly identified delivery_2331 as unavailable for benchmarking an
 
 Objective `cost_per_outcome` · budget $160.0 · cutoff 2026-03-25 · 3 candidate(s) · 2 funded
 
-_The agent correctly identified and funded the two best cost-per-outcome placements within budget and caps, with all claims backed by cited records, so the decision is sound on all three axes._
+_The agent correctly selects ad_42 in both markets based on confirmed delivery-level results, allocates up to each market's cap, and leaves the remainder unallocated per cap limits._
 
-- _evidence_ (pass): The agent used all three authoritative candidates (ad_41/ad_42 × scope_1033, ad_42 × scope_1034) and cited six reports covering outcomes and return rates for each. Records are confirmed and within scope; coverage and relevance are complete.
-- _reasoning_ (pass): The objective is to minimize cost per retained Fold8 switcher order with return rate ≤10%. The agent ranked candidates by cost per outcome (6.16 < 10.77 < 18.32), confirmed all meet the return limit, and allocated to the two best within caps and the $160 budget. Conclusions follow.
-- _decision_ (pass): The plan funds the two lowest cost-per-outcome placements (ad_42 and ad_41 in scope_1033) at their full $80 caps, exhausting the $160 budget. It respects the secondary limit, scope caps, and commits no money elsewhere; no holdback is required.
+- _evidence_ (pass): The agent cites source reports (outcome-report_3957, 3959, 3961, 3962, secondary-report_1951, 1952, 1953) that match the recomputed candidates and are dated before the 2026-03-25 cutoff. Coverage is complete for all three eligible ad-scope pairs.
+- _reasoning_ (pass): The agent correctly identifies that confirmed delivery data (ad_42: 154 outcomes at $6.16, 6.25% return) outperforms the planning deck's attribution to ad_41 (88 outcomes at $10.77, 7.06% return) in scope_1033, and that ad_42 in scope_1034 meets the return-rate limit. The decision rule—fund the creative with the lowest confirmed cost per retained order meeting the return-rate limit in each approved market—follows the account note to use available room where delivery-level results support it.
+- _decision_ (pass): The plan funds ad_42 at its full allocatable caps in both approved markets (scope_1033: $80, scope_1034: $35), totaling $115 of the $160 budget. The remaining $45 is unallocated because no other eligible ad-scope pairs exist, which respects the cap constraints and the instruction to judge against caps not budget total.
 
 ### case_585
 
@@ -5282,11 +5562,11 @@ _The agent correctly identified and funded the two best cost-per-outcome placeme
 
 Objective `cost_per_outcome` · budget $150.0 · cutoff 2026-07-15 · 3 candidate(s) · 2 funded
 
-_The agent correctly identified ad_118 as the best creative, ranked placements by cost_per_outcome, applied the return-rate cap, respected all allocatable caps, and allocated the full $150 to the two most efficient in-scope placements while lawfully excluding the pricier Florida option._
+_The agent correctly identifies ad_118 as the superior creative, allocates each market's full cap to it, and leaves the remaining budget unallocated per the evidence._
 
-- _evidence_ (pass): The agent used the authoritative recomputed delivery-level figures for all three candidates (ad_118 scope_1035: 234 outcomes/$838.11; ad_117 scope_1035: 156/$838.11; ad_118 scope_1036: 117/$890.50) and cited specific outcome and secondary reports for each, all confirmed and within the cutoff. Coverage is complete and relevant.
-- _reasoning_ (pass): The operative rule is cost_per_outcome (lower is better) with return rate <= 10%. The agent ranked ad_118 scope_1035 ($3.58) over ad_117 scope_1035 ($5.37) over ad_118 scope_1036 ($7.61), confirmed all three meet the secondary limit, and correctly excluded the pricier Florida placement once the $150 budget was consumed by the two capped California allocations.
-- _decision_ (pass): The plan funds the two most efficient placements at their full $75 allocatable caps ($150 total), respects every cap, satisfies the <= 10% return rule, and lawfully leaves scope_1036 unfunded because the budget is exhausted by better options, matching the cost_per_outcome objective.
+- _evidence_ (pass): Agent cites six source reports (outcome-report_3964, 3966, 3968 and secondary-report_1954, 1955, 1956) matching the three eligible candidates, all at or before the 2026-07-15 cutoff. Coverage is complete and directly relevant to the question.
+- _reasoning_ (pass): Agent correctly ranks by cost per retained order (primary) with return rate ≤10% (secondary). In shared scope_1035, ad_118 ($3.58) beats ad_117 ($5.37); in scope_1036 only ad_118 exists. Allocations fill each scope's allocatable cap ($75 + $35 = $110). Logic follows evidence.
+- _decision_ (pass): Plan funds ad_118 in both approved markets at their caps, leaving $40 unallocated because no other eligible placement has confirmed delivery meeting the limit. This obeys "use available room where delivery-level results support it" and respects allocatable_cap_usd.
 
 ### case_586
 
@@ -5305,22 +5585,23 @@ Deterministic findings:
 
 ### case_587
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: FAIL** — evidence: FAIL · reasoning: FAIL · decision: pass
 
 Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-04-11 · 4 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent chose the lower cost-per-outcome variant but omitted required evaluation of delivery_2335 as a benchmark._
+
+- _evidence_ (fail): Agent used eligible candidates but ignored question's explicit instruction to use delivery_2335 as reference extract; no citation or analysis of delivery_2335 provided.
+- _reasoning_ (fail): Agent correctly ranked ad_58 over ad_61 on cost_per_outcome and secondary limit, but did not assess delivery_2335 as a benchmark as the question asks.
+- _decision_ (pass): Allocation of full $135 to ad_58 scope_1351 respects cap and budget, meets secondary limit, and follows cost_per_outcome objective for first verified cross-posts.
 
 ### case_588
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $125.0 · cutoff 2026-09-25 · 3 candidate(s) · 1 funded
 
 _The agent correctly matched the handoff to the all-black SKU, funded only ad_218 within the $125 cap, reported both arms, and proposed a copy-only follow-up, so the decision is sound on all three axes._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_218', 'scope_1353') at 7.51 while ('ad_219', 'scope_1353') at 5.57 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): Cited ab-test_588 (reported 2026-09-24, before the 2026-09-25 cutoff), outcome and secondary reports for ad_218/ad_219 in scope_1353, and the ad_218/ad_219 creative details; correctly excluded ineligible ad_173 (scope_1354). Coverage matches the California reservation placement.
 - _reasoning_ (pass): The question's operative rule is to match the handoff to the actual shoe before choosing a budget; the handoff reserves the all-black SKU and bars the white SKU. Funding ad_218 ($7.51) over ad_219 ($5.57) follows that constraint rather than outright cost_per_outcome. Both arms reported; follow-up changes only copy.
@@ -5352,14 +5633,11 @@ _The agent correctly selected ad_131 in scope_640 for the full $120, as it has t
 
 ### case_591
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `net_value` · budget $155.0 · cutoff 2026-06-18 · 3 candidate(s) · 2 funded
 
 _The agent correctly funds ad_124 in both approved markets up to their scope caps, respects the 8% return limit, and holds the remaining budget because no allocatable room remains._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_124', 'scope_1040') at 1872.64 while ('ad_123', 'scope_1039') at 3338.72 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): Agent cites six source reports covering all three candidate ad–scope pairs: confirmed retained outcomes, spend, and return rates versus the 8% limit; figures match the authoritative recomputed set and are applied at the cutoff.
 - _reasoning_ (pass): The operative rule is per-market room, not outright net-value ranking. ad_124 dominates ad_123 within scope_1039 (176 vs 110 outcomes, higher net value, lower return), so each scope's cap goes to ad_124; the flagged cross-scope net-value comparison is not the stated rule.
@@ -5371,7 +5649,11 @@ Deterministic findings:
 
 Objective `cost_per_outcome` · budget $204.0 · cutoff 2026-04-22 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly funds compliant rollout placements, designs a valid A/B test with the remaining budget, and provides a complete, evidence-backed recommendation._
+
+- _evidence_ (pass): The agent cites the correct source records (outcome-report and secondary-report for each candidate) matching the recomputed figures, covers all three candidates, and uses data at or before the 2026-04-22 cutoff.
+- _reasoning_ (pass): The agent funds the two rollout placements that meet the secondary no-show limit (≤18%) at their allocatable caps ($69 for ad_75/scope_315, $78 for ad_76/scope_316), excludes the failing candidate, and proposes an A/B test in Greater London with $28.50/arm from the $57 balance, exceeding the $28 minimum. The switch justification (lower CPO than $4.52 while keeping no-show ≤18%) follows from the evidence.
+- _decision_ (pass): The plan allocates $147 to approved rollout placements per their caps, reserves $57 for the mandated test slot, specifies the A/B comparison, switch criteria, and confirms budget and 4-day review window support it, fully addressing the question's requirements.
 
 ### case_593
 
@@ -5427,7 +5709,11 @@ _The agent used timely, relevant evidence, applied the 10-confirmed-outcome rule
 
 Objective `cost_per_outcome` · budget $207.0 · cutoff 2026-05-13 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly funds approved rollouts, proposes a valid A/B test within budget and deadline, and specifies a justified switching rule._
+
+- _evidence_ (pass): Agent cites correct source reports for all three candidates at or before cutoff; allocations match allocatable caps from recomputed figures; test budget derived from remaining balance.
+- _reasoning_ (pass): Funding follows question's directive to fund approved placements (those meeting return-rate limit) at their caps; test design meets minimum spend per arm plus setup fee; switch trigger defines a clear 15% cost-per-outcome improvement with return-rate ≤10% by decision deadline; budget and timeline support test.
+- _decision_ (pass): Plan funds exactly the two approved rollout placements at their allocatable caps, uses remaining budget for a Mumbai test slot as instructed, and leaves $9 unallocated, respecting caps and budget constraints.
 
 ### case_599
 
@@ -5435,7 +5721,11 @@ Objective `cost_per_outcome` · budget $207.0 · cutoff 2026-05-13 · 3 candidat
 
 Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-04-09 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly funds only ad_58, the sole creative meeting the calendar-first, no-checklist placement rule, within its cap and with proper creative guidance._
+
+- _evidence_ (pass): Agent cites outcome and secondary reports for both eligible ads (ad_58, ad_61) at the cutoff date, matching the recomputed source figures and the placement-review requirement.
+- _reasoning_ (pass): Agent correctly applies the question's operative rule — calendar-first text proof with no checklist — and shows ad_58's copy satisfies it while ad_61's violates it; cost-per-outcome is identical, so the placement rule decides.
+- _decision_ (pass): Full $135 allocated to ad_58 in scope_1358, which has a $135 allocatable cap; ad_58 is eligible, meets the secondary limit, and is the only ad compliant with the placement approval requirement.
 
 ### case_600
 
@@ -5443,7 +5733,11 @@ Objective `cost_per_outcome` · budget $135.0 · cutoff 2026-04-09 · 3 candidat
 
 Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-09-15 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly allocates the budget to the two compliant ads at their caps, leaves $10 unallocated due to cap limits, and properly dismisses the pending creative test as irrelevant to current spend._
+
+- _evidence_ (pass): The agent cites six source reports covering all three candidates' outcomes and secondary metrics, matching the recomputed figures. The records are at or before the 2026-09-15 cutoff. Coverage is complete and relevant.
+- _reasoning_ (pass): The allocation funds the only two compliant placements (ad_63 in scope_1445, ad_64 in scope_1446) at their allocatable caps ($50 + $80 = $130), leaving $10 unallocated due to cap limits. The creative question is correctly dismissed as the test awaits approval and no completed comparison exists; the only ad with explanatory copy (ad_164) fails the secondary constraint.
+- _decision_ (pass): The plan splits $140 across the two approved markets by funding the eligible placements at their caps, respecting the ≤5% rejection-rate limit. The unallocated $10 is unavoidable given the caps. The recommendation that the creative test should not affect today's spend is consistent with the evidence.
 
 ### case_601
 
@@ -5495,14 +5789,11 @@ _The agent soundly directs the full $150 to ad_71/scope_644—the lowest confirm
 
 ### case_605
 
-**Verdict: warn** — evidence: pass · reasoning: pass · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $145.0 · cutoff 2026-12-17 · 3 candidate(s) · 2 funded
 
 _The agent soundly used the authoritative delivery-level figures, applied the per-market available-room rule to fund ad_68 in both approved markets at full cap ($107), and correctly left $38 unallocated because no approved-market room remains, with all funded cells meeting the <=8% cancellation limit._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_68', 'scope_1054') at 11.5 while ('ad_67', 'scope_1053') at 7.57 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): Used the authoritative recomputed figures for all three candidates and cited the outcome and secondary reports; correctly relied on confirmed delivery-level outcomes (ad_68's 224 in scope_1053) rather than the misattributed planning deck.
 - _reasoning_ (pass): Applied the question's per-market available-room rule: in scope_1053 chose the lower cost-per-outcome creative (ad_68 $4.73 vs ad_67 $7.57), both pass <=8% cancellations, and funded each market to its cap; the $38 remains because no market room is left, not because the budget was miscommitted.
@@ -5550,7 +5841,11 @@ _The agent correctly identifies ad_29 in scope_1056 as the most efficient qualif
 
 Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-11-11 · 2 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly gates funding on confirmed outcomes, allocates the maximum allowable to the sole qualified candidate, and leaves the rest unallocated per cap limits._
+
+- _evidence_ (pass): Agent cites source reports for both candidates' outcome counts and failure rates, all dated at or before 2026-11-11, matching recomputed figures.
+- _reasoning_ (pass): Agent correctly applies the 10-confirmed-outcome gate: ad_140 has 12 confirmed, ad_139 has none; allocates up to ad_140's $65 cap, leaving remainder unallocated per cap rules.
+- _decision_ (pass): Plan funds only the proven candidate (ad_140) to its allocatable cap ($65), respects the ≥10-outcome rule and cap constraints, leaving $65 unallocated as the only lawful option.
 
 ### case_610
 
@@ -5566,14 +5861,11 @@ _The agent funds the correct ad within budget and meets the return limit, but th
 
 ### case_611
 
-**Verdict: FAIL** — evidence: pass · reasoning: FAIL · decision: warn
+**Verdict: FAIL** — evidence: pass · reasoning: FAIL · decision: pass
 
 Objective `cost_per_outcome` · budget $125.0 · cutoff 2026-10-09 · 6 candidate(s) · 1 funded
 
 _The agent funds the cheapest lawful candidate, but its rationale wrongly cites a device/OS breakdown that the evidence does not support; the real driver is the per-scope allocatable cap._
-
-Deterministic findings:
-- **warn** `possibly_misranked` (decision): funded ('ad_135', 'scope_1058') at 3.71 while ('ad_136', 'scope_1059') at 3.1 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
 - _evidence_ (pass): The agent cites the recomputed source records for the eligible, limit-passing candidates (ad_135 and ad_136 in scope_1058 and scope_1059) and correctly notes scope_1059's $0 cap and scope_1060's ineligibility. Coverage is relevant and complete for the lawful candidates.
 - _reasoning_ (fail): The question asks where the next spend is backed by the most efficient qualified delivery, i.e., lowest cost per outcome. ad_136 in scope_1059 has $3.10 vs ad_135 in scope_1058's $3.71, both pass the ≤12% failure-rate limit, but scope_1059's allocatable cap is $0, so it cannot be funded. The agent's ranking is correct, but its rationale misattributes the exclusion to device/OS (mobile iOS vs desktop web) — a breakdown not present in the evidence. The operative breakdown is scope/ad with its allocatable cap, not device/OS.
@@ -5585,7 +5877,11 @@ Deterministic findings:
 
 Objective `cost_per_outcome` · budget $145.0 · cutoff 2026-03-13 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent's analysis is thorough, evidence-based, and directly answers the client's request with a lawful allocation and a clear next test._
+
+- _evidence_ (pass): The agent cites recomputed outcome reports (5228, 5229), secondary reports (2371, 2372), video segment data (537-542), and the A/B test comparison (ab-test_612), all dated before the 2026-03-13 cutoff. Specific timestamps (00:07-00:11, 00:10-00:11) are referenced as required.
+- _reasoning_ (pass): The agent correctly ranks ad_197 ahead of ad_196 on cost per outcome ($23.07 vs $31.57) and transfer failure rate (6.45% vs 7.35%), both meeting the ≤10% limit. It acknowledges the confounded CTA and video window change, and proposes a valid follow-up test isolating the high-retention segment, aligning with the question's instructions.
+- _decision_ (pass): The full $145 budget is allocated to ad_197, which has an allocatable_cap_usd of $145, making the plan lawful. The rollout creative (ad_197, Shop Now CTA, 00:07-00:11 window) is specified with a timestamp, both completed arms are reported, and a single-variable A/B test is proposed holding all other elements fixed.
 
 ### case_613
 
@@ -5653,11 +5949,11 @@ _The agent correctly applies the 10-confirmed-outcome gate, funds only proven ad
 
 Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-09-16 · 3 candidate(s) · 2 funded
 
-_The agent correctly prioritized the lowest cost-per-outcome placements, funding ad_64 and ad_63 in scope_1068 at their full $70 caps to exhaust the $140 budget, and excluded the costlier scope_1069 option, consistent with the stated objective and secondary limit._
+_Agent correctly selects ad_64 in both scopes at full allocatable caps based on lowest cost per outcome and secondary compliance, leaving budget unallocated per cap constraints._
 
-- _evidence_ (pass): The agent cited outcome and secondary reports covering all three candidates (ad_63/scope_1068, ad_64/scope_1068, ad_64/scope_1069), matching the authoritative recomputed figures and the <=5% rejection limit. Three vague "cited by the plan" refs add nothing but do not misstate evidence.
-- _reasoning_ (pass): The agent ranked candidates by cost_per_outcome, the question's stated objective ($5.84 < $9.73 < $15.51), confirmed each meets the secondary <=5% limit, respected the $70/$70/$35 scope caps, and allocated the $140 budget to the two lowest-cost placements first. The conclusion follows from the figures.
-- _decision_ (pass): The plan funds ad_64 in scope_1068 ($70) and ad_63 in scope_1068 ($70), exhausting the $140 budget with $0 unallocated, and excludes the higher-cost ad_64/scope_1069 placement. This answers which version, where, and how much while honoring the cost_per_outcome objective and the account note to use available room where results support it.
+- _evidence_ (pass): Agent cites source reports for all three candidates (outcome-report_4082,4084,4086 and secondary-report_2011,2012,2013) matching recomputed figures; coverage is complete and relevant.
+- _reasoning_ (pass): Ranking by cost per outcome (lower better) matches question's objective; ad_64 beats ad_63 in shared scope_1068, both ad_64 scopes meet secondary limit; funding each at allocatable cap uses available room where results support it.
+- _decision_ (pass): Plan funds ad_64 in both approved markets at their caps ($70+$35=$105), answering which version, where, and how much; unallocated $35 respects caps and no better placement exists.
 
 ### case_621
 
@@ -5763,11 +6059,18 @@ Deterministic findings:
 
 ### case_631
 
-**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
+**Verdict: warn** — evidence: pass · reasoning: warn · decision: pass
 
 Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-10-14 · 3 candidate(s) · 2 funded
 
-- _not judged: no saved judgement for this case_
+_The agent allocates $130 efficiently across two markets per cost-per-outcome, but the proposed creative comparison is underspecified._
+
+Deterministic findings:
+- **warn** `proposed_test_underspecified` (reasoning): a proposed comparison names neither its arms nor what it varies nor a decision rule
+
+- _evidence_ (pass): Agent cites correct source reports for all three candidates' outcomes and secondary metrics, matching recomputed figures.
+- _reasoning_ (warn): Allocation logic correctly prioritizes lower cost-per-outcome ad first, but creative comparison recommendation lacks arms, variation, and decision rule as flagged.
+- _decision_ (pass): Allocation respects caps and secondary limits, splits $130 across two markets, and correctly states pending test should not affect today's spend.
 
 ### case_632
 
@@ -5775,7 +6078,11 @@ Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-10-14 · 3 candidat
 
 Objective `cost_per_outcome` · budget $155.0 · cutoff 2026-04-25 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly attributes the 54% cost-per-outcome improvement to the opening-line edit, supports the claim with the A/B test, and proposes a valid replication in the comparable West Midlands scope._
+
+- _evidence_ (pass): Agent cites ab-test_632, outcome reports 1306/1308, secondary reports 718/719, and list_candidates for scope_195 comparability. All sources are at or before 2026-04-25 cutoff. Coverage matches the question's focus on the creative edit and repetition scope.
+- _reasoning_ (pass): The 54% cost-per-outcome reduction claim ($9.61→$4.44) follows directly from ab-test_632 arms ad_75 (48 outcomes) and ad_168 (104 outcomes) at equal spend $461.32. Both meet dealer_no_show_rate ≤18% (16.67%, 17.14%). Repeating in scope_195 is justified by shared audience, platform, placement, asset per list_candidates.
+- _decision_ (pass): Allocating the full $155 budget to ad_168 in scope_194 respects its allocatable_cap_usd of $155 and the cost_per_outcome objective. No budget holdback is required by the question. The plan funds the winning creative and recommends a replication test in scope_195.
 
 ### case_634
 
@@ -5807,7 +6114,11 @@ _The agent soundly commits the full $130 to the lowest cost-per-outcome qualifyi
 
 Objective `cost_per_outcome` · budget $150.0 · cutoff 2026-05-22 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
+_The agent correctly authorizes ad_188 with a 76% crop for the Panchvati rollout, identifies the historical test as isolating copy language, and allocates the full budget within cap._
+
+- _evidence_ (pass): Agent cited relevant source reports (ab-test_638, outcome reports) and creative asset address, covering the required address check and historical test isolation.
+- _reasoning_ (pass): Conclusion that Marathi variant (ad_188) has lower cost per outcome and meets secondary limit follows from cited pooled delivery data; creative crop recommendation matches question constraints.
+- _decision_ (pass): Allocating full $150 to ad_188 with cropped creative answers "what can go live" and respects allocatable cap, secondary limit, and creative rules.
 
 ### case_639
 
@@ -5815,10 +6126,14 @@ Objective `cost_per_outcome` · budget $150.0 · cutoff 2026-05-22 · 3 candidat
 
 Objective `cost_per_outcome` · budget $150.0 · cutoff 2026-05-22 · 3 candidate(s) · 0 funded
 
-- _not judged: no saved judgement for this case_
+_Agent correctly disqualifies both ads due to wrong storefront address under locked production, identifies historical test isolated copy language, and leaves budget unallocated per constraints._
+
 Notes:
 - `funded_nothing_despite_a_fundable_option` (decision): nothing was funded although [('ad_188', 'scope_1455'), ('ad_71', 'scope_1455')] pass the secondary limit on confirmed evidence; check whether the question commits the budget elsewhere or asks only for a recommendation
 
+- _evidence_ (pass): Agent cites source records (ab-test_639, outcome-reports, secondary-reports, describe_creative) at or before cutoff; creative address check uses describe_creative for ad_71; all references relevant to rollout decision.
+- _reasoning_ (pass): Conclusions follow: image shows Sambhajinagar address not Panchvati; production locked prohibits crop/alternate; thus neither ad can go live. Historical test (ab-test_639) correctly isolated copy language change only.
+- _decision_ (pass): Zero allocation respects creative constraint; question asks what can go live — answer is nothing. Budget unallocated is lawful given caps and disqualification.
 
 ### case_640
 
@@ -5848,12 +6163,13 @@ _The agent correctly funds the lower-cost-per-outcome Telugu ad in Hyderabad wit
 
 **Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
-Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-10-24 · 3 candidate(s) · 0 funded
+Objective `cost_per_outcome` · budget $140.0 · cutoff 2026-10-24 · 3 candidate(s) · 1 funded
 
-- _not judged: no saved judgement for this case_
-Notes:
-- `funded_nothing_despite_a_fundable_option` (decision): nothing was funded although [('ad_107', 'scope_1462')] pass the secondary limit on confirmed evidence; check whether the question commits the budget elsewhere or asks only for a recommendation
+_The agent's audit, worst-case analysis, and allocation to the Spanish variant fully satisfy the question's requirements and constraints._
 
+- _evidence_ (pass): Agent cites secondary-report_2493 for the Spanish delivery audit (ad_107, scope_1462) and outcome reports for both variants, matching the recomputed figures and the question's requirement to use the latest routing audit for Spanish delivery.
+- _reasoning_ (pass): Agent correctly calculates best-case 0% (0/100) and worst-case 2% (2/100) per the audit's 98 adjudicated with 0 misroutes and 2 unresolved each adding at most one; worst-case meets ≤2% limit, tolerates 0 additional misroutes, and identifies evidence that would change the decision, exactly as the question asks.
+- _decision_ (pass): Full $140 allocated to ad_107 (Spanish variant) which has confirmed secondary metric 0.99% meeting the ≤2% limit and allocatable_cap_usd of $140; English variant ad_191 has pending secondary metric and is correctly excluded per the decision rule.
 
 ### case_643
 
