@@ -64,6 +64,15 @@ correct `unit_values`.
   candidates you actually evaluated. Use get_metrics for a single pair only \
   to re-check one candidate with a per-ad unit value or incentive you did \
   not pass the first time.
+- Where the question makes spending conditional -- a worst-case bound to \
+  stay under, a threshold to clear, a figure that must be settled first -- \
+  test that condition against the figures you computed and act on the \
+  result. If it does not hold, allocate nothing to that option, however \
+  well it performs on the primary metric, and say in the rationale which \
+  words set the condition and what your figures made of it. Never state \
+  that a condition fails and then fund the option anyway: the client's \
+  stated condition governs, and propose_plan cannot see it, so nothing \
+  will catch it for you.
 - An ad can run in the same scope across more than one delivery record. \
   When a metrics result carries a `pooled` block with delivery_count above \
   one, rank and report that candidate on `pooled`, which totals the \

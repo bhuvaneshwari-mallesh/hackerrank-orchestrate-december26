@@ -34,7 +34,8 @@ from agent.config import DATASET_DIR, REPO_ROOT, load_settings   # noqa: E402
 from agent.llm_client import OpenRouterClient                     # noqa: E402
 from agent.runner import run_paths                                # noqa: E402
 from agent.usage_ledger import UsageLedger                        # noqa: E402
-from evaluation.checks import AXES, EvalData, evaluate_case        # noqa: E402
+from evaluation.checks import (AXES, EvalData, _allocatable,
+                               evaluate_case)        # noqa: E402
 from evaluation.judge import judge_case                            # noqa: E402
 
 ORDER = {"pass": 0, "warn": 1, "fail": 2}
@@ -85,6 +86,11 @@ def main() -> int:
     ap.add_argument("--judge-model", default=None,
                     help="model slug for the judge; defaults to the text model")
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--cases", default=None,
+                    help="comma-separated case ids to evaluate")
+    ap.add_argument("--judge-cached-only", action="store_true",
+                    help="reuse saved judgements and make no new model calls; "
+                         "cases without one are reported as not judged")
     args = ap.parse_args()
 
     if args.seed_from:
@@ -97,6 +103,9 @@ def main() -> int:
     reqs = _requests(source)
     rows = _rows(Path(args.output))
     case_ids = [c for c in reqs if c in rows]
+    if args.cases:
+        wanted = {c.strip() for c in args.cases.split(",") if c.strip()}
+        case_ids = [c for c in case_ids if c in wanted]
     if args.limit:
         case_ids = case_ids[: args.limit]
     if not case_ids:
@@ -112,7 +121,7 @@ def main() -> int:
 
     client = None
     judge_model = args.judge_model
-    if not args.no_judge:
+    if not args.no_judge and not args.judge_cached_only:
         settings = load_settings(profile=args.profile)
         run_id = f"eval-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
         ledger = UsageLedger(run_paths(run_id).ledger, run_id)
@@ -166,7 +175,9 @@ def main() -> int:
                                 trace=_trace(args.run_id, case_id))
         truth = _rebuild_truth(case_id, req, data)
         judged = cached.get(case_id)
-        if judged is None and client is not None:
+        if judged is None and args.judge_cached_only:
+            judged = {"unavailable": "no saved judgement for this case"}
+        elif judged is None and client is not None:
             judged = judge_case(case_id, req, row, truth, verdict.findings,
                                 client, model=judge_model)
             save_judgement(case_id, judged)
@@ -220,6 +231,12 @@ def _rebuild_truth(case_id: str, req: dict, data: EvalData) -> dict:
             "rate": rate, "secondary_status": sstat, "secondary_report": srep,
             "meets_limit": meets, "eligible": d["scope_id"] in eligible,
             "scope_cap": _num(by_scope[d["scope_id"]].get("max_spend_usd")),
+            "ad_limit_cap": _num((data.ad_limit(d["scope_id"], d["ad_id"],
+                                                as_of) or {}).get("max_spend_usd")),
+            "allocatable_cap": _allocatable(
+                _num(by_scope[d["scope_id"]].get("max_spend_usd")),
+                _num((data.ad_limit(d["scope_id"], d["ad_id"], as_of)
+                      or {}).get("max_spend_usd"))),
         }
     return truth
 
@@ -356,10 +373,6 @@ def _render_case(cid: str, p: dict) -> list[str]:
     return L
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
-
-
 _AXIS_LINE = re.compile(r"^- _(evidence|reasoning|decision)_ \(([a-z]+)\): (.*)$")
 
 
@@ -400,3 +413,7 @@ def seed_judgements_from_report(report: Path, run_id: str) -> dict:
             summary = line.strip("_")
     recovered += flush()
     return {"recovered": recovered, "dir": str(jdir)}
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

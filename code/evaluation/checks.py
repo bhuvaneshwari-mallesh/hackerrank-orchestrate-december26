@@ -352,6 +352,12 @@ def evaluate_case(case_id: str, row: dict[str, Any], request: dict[str, Any],
             "meets_limit": meets, "any_delivery_fails_limit": any_fail,
             "per_delivery_rates": rates,
             "scope_cap": _num(by_scope[scope_id].get("max_spend_usd")),
+            "ad_limit_cap": _num((data.ad_limit(scope_id, ad_id, as_of)
+                                  or {}).get("max_spend_usd")),
+            "allocatable_cap": _allocatable(
+                _num(by_scope[scope_id].get("max_spend_usd")),
+                _num((data.ad_limit(scope_id, ad_id, as_of)
+                      or {}).get("max_spend_usd"))),
             "eligible": scope_id in eligible,
         }
 
@@ -362,6 +368,13 @@ def evaluate_case(case_id: str, row: dict[str, Any], request: dict[str, Any],
     _check_decision(v, request, truth, allocs, unalloc, budget, eligible,
                     data, as_of, objective, metrics)
     return v
+
+
+def _allocatable(scope_cap: float | None,
+                 limit_cap: float | None) -> float | None:
+    """The binding cap: min of those that exist, None when neither does."""
+    caps = [c for c in (scope_cap, limit_cap) if c is not None]
+    return min(caps) if caps else None
 
 
 def _load(row: dict[str, Any], key: str) -> list[dict[str, Any]]:

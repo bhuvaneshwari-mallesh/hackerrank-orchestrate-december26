@@ -79,6 +79,13 @@ def build_judge_message(case_id: str, request: dict[str, Any],
             "secondary_status": t["secondary_status"],
             "meets_limit": t["meets_limit"],
             "scope_cap_usd": t["scope_cap"],
+            # Without this the judge cannot tell a deliberate hold-back from
+            # an under-commitment: several questions ask "can we commit the
+            # last $N today?", and the answer is no when the only proven
+            # option is capped below N. A scope cap alone is not enough --
+            # it is often null while the ad limit binds.
+            "ad_limit_cap_usd": t.get("ad_limit_cap"),
+            "allocatable_cap_usd": t.get("allocatable_cap"),
         })
     deterministic = [
         {"axis": f.axis, "severity": f.severity, "code": f.code,
@@ -115,7 +122,10 @@ def build_judge_message(case_id: str, request: dict[str, Any],
         "deterministic_findings": deterministic,
     }
     return (
-        "Audit this case. The figures under "
+        "Audit this case. A candidate cannot be funded above its "
+        "allocatable_cap_usd, so a plan that leaves budget unallocated may be "
+        "the only lawful one; judge what the question asks against the caps "
+        "and the evidence, not against the budget total. The figures under "
         "`candidates_recomputed_from_source` were recomputed from the source "
         "records and are authoritative; the agent's own numbers appear only "
         "under `agent_output`. The objective_label is a label -- the operative "
