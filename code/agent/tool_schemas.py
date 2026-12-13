@@ -64,8 +64,9 @@ TOOLS: list[dict[str, Any]] = [
                 "get_metrics per pair -- it returns the same figures for the "
                 "whole candidate set. Pass unit_values/incentives only when the "
                 "question states per-ad contribution terms that differ from the "
-                "request's own columns (e.g. '$22 per qualifying unit for ad_09 "
-                "and $25 for ad_11'), keyed by ad_id. All arithmetic happens "
+                "request's own columns (e.g. wording of the shape '$18 per "
+                "qualifying unit for ad_A "
+                "and $21 for ad_B'), keyed by ad_id. All arithmetic happens "
                 "here -- do not compute cost per outcome or net value yourself."
             ),
             "parameters": {
@@ -103,8 +104,9 @@ TOOLS: list[dict[str, Any]] = [
                 "meets the client's limit. Pass unit_value_usd/incentive_usd "
                 "only when the question states a per-ad contribution term that "
                 "differs from the request's own outcome_value_usd/"
-                "incentive_cost_usd columns (e.g. '$22 per qualifying unit for "
-                "ad_09 and $25 for ad_11'). All arithmetic happens here -- do "
+                "incentive_cost_usd columns (e.g. wording of the shape '$18 "
+                "per qualifying unit for "
+                "ad_A and $21 for ad_B'). All arithmetic happens here -- do "
                 "not compute cost per outcome or net value yourself."
             ),
             "parameters": {

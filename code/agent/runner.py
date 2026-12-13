@@ -220,7 +220,8 @@ def rebuild_saved_rows(run_id: str, ds=None, case_ids=None) -> dict:
     the rationale is the model's own words, so neither is rewritten here.
     """
     from .data import dataset
-    from .loop import (_metrics_from_trace, refs_from_trace,
+    from .loop import (_metrics_from_trace, normalise_comparisons,
+                       normalise_creative, refs_from_trace,
                        sanitise_comparisons)
 
     ds = ds or dataset()
@@ -248,14 +249,18 @@ def rebuild_saved_rows(run_id: str, ds=None, case_ids=None) -> dict:
         t = _T(calls)
         before = (row.get("decision_metrics_json"),
                   row.get("evidence_refs_json"),
-                  row.get("comparisons_json"))
+                  row.get("comparisons_json"),
+                  row.get("creative_recommendations_json"))
         row["decision_metrics_json"] = _metrics_from_trace(case_id, t, ds)
         row["evidence_refs_json"] = refs_from_trace(
             case_id, calls, model_refs=row.get("evidence_refs_json"), ds=ds)
-        row["comparisons_json"] = sanitise_comparisons(
-            case_id, row.get("comparisons_json"), t, ds=ds)
+        row["comparisons_json"] = normalise_comparisons(sanitise_comparisons(
+            case_id, row.get("comparisons_json"), t, ds=ds))
+        row["creative_recommendations_json"] = normalise_creative(
+            row.get("creative_recommendations_json"))
         after = (row["decision_metrics_json"], row["evidence_refs_json"],
-                 row["comparisons_json"])
+                 row["comparisons_json"],
+                 row["creative_recommendations_json"])
         if before == after:
             skipped += 1
             continue

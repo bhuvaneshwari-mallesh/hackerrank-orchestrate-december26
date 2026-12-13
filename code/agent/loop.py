@@ -279,8 +279,10 @@ def _build_row(case_id: str, parsed: dict[str, Any], plan: dict[str, Any],
         case_id, [c.__dict__ if hasattr(c, "__dict__") else c
                   for c in trace.tool_calls],
         model_refs=parsed.get("evidence_refs_json"), ds=ds)
-    row["comparisons_json"] = sanitise_comparisons(
-        case_id, row.get("comparisons_json"), trace, ds=ds)
+    row["comparisons_json"] = normalise_comparisons(sanitise_comparisons(
+        case_id, row.get("comparisons_json"), trace, ds=ds))
+    row["creative_recommendations_json"] = normalise_creative(
+        row.get("creative_recommendations_json"))
     rationale = parsed.get("rationale")
     row["rationale"] = rationale if isinstance(rationale, str) else ""
     if not row["rationale"]:
@@ -629,4 +631,106 @@ def sanitise_comparisons(case_id: str, comparisons: Any, trace: Any,
                     f"comparison_id '{cid}' matched no retrieved comparison; "
                     "set to null and marked as the agent's own reading")
         out.append(c)
+    return out
+
+
+# ------------------------------------------------- contract key normalisation
+
+_CREATIVE_AD_KEYS = ("ad_variant_id", "ad_id", "ad", "variant_id")
+_CREATIVE_CHANGE_KEYS = ("proposed_change", "recommendation", "change",
+                         "suggestion", "proposal")
+_CREATIVE_ELEMENT_KEYS = ("element", "component", "part", "creative_element")
+_CREATIVE_REF_KEYS = ("reference", "evidence", "basis", "citation")
+
+
+def normalise_creative(recs: Any) -> list[dict[str, Any]]:
+    """Put creative_recommendations_json on the documented keys.
+
+    output_json.md names ad_variant_id, element, proposed_change and
+    reference, and uses "a `null` ad ID for a new idea with no base variant".
+    The model wrote the same things under ad_id and recommendation, which is a
+    rename of documented fields rather than an addition, and inconsistent with
+    allocations_json in the same row. Renaming is mechanical and loses nothing.
+
+    `element` is NOT invented where the model did not name one: that would be
+    fabricating a claim about which part of the ad to change. The prompt now
+    asks for it, so a re-run supplies it.
+    """
+    if not isinstance(recs, list):
+        return []
+    out: list[dict[str, Any]] = []
+    for r in recs:
+        if not isinstance(r, dict):
+            continue
+        rest = dict(r)
+        rec: dict[str, Any] = {}
+        for group, target in ((_CREATIVE_AD_KEYS, "ad_variant_id"),
+                              (_CREATIVE_ELEMENT_KEYS, "element"),
+                              (_CREATIVE_CHANGE_KEYS, "proposed_change"),
+                              (_CREATIVE_REF_KEYS, "reference")):
+            for k in group:
+                if k in rest and rest[k] not in (None, ""):
+                    rec[target] = rest.pop(k)
+                    break
+            for k in group:
+                rest.pop(k, None)
+        # An entry with no ad named is the documented "new idea" case.
+        rec.setdefault("ad_variant_id", None)
+        rec.update(rest)          # keep anything extra; additive is allowed
+        out.append(rec)
+    return out
+
+
+_COMP_VARIED_KEYS = ("varied", "changed_element", "changed_elements",
+                     "element_changed", "variable")
+_COMP_STATUS = {
+    "analyzed": "analyzed", "analysed": "analyzed", "completed": "analyzed",
+    "complete": "analyzed", "reported": "analyzed", "observed": "analyzed",
+    "agent_reading": "analyzed", "no_completed_comparisons": "analyzed",
+    "proposed": "proposed", "planned": "proposed", "recommended": "proposed",
+    "suggested": "proposed", "awaiting_approval": "proposed",
+    "not_yet_approved": "proposed", "proposed_awaiting_approval": "proposed",
+}
+
+
+def normalise_comparisons(comps: Any) -> list[dict[str, Any]]:
+    """Put comparisons_json on the documented keys and status vocabulary.
+
+    output_json.md documents status, comparison_id, arms, varied, held_fixed,
+    finding and decision_rule, with status reading `analyzed` or `proposed`.
+    The run wrote `varied` as changed_element and invented several status
+    words, this code's own "agent_reading" among them. Both are renames onto
+    documented fields.
+
+    Extra keys are left in place: output_json.md invites forecasts and test
+    feasibility fields, so they are additive rather than wrong. What is fixed
+    here is the documented keys being absent or misspelt.
+    """
+    if not isinstance(comps, list):
+        return []
+    out: list[dict[str, Any]] = []
+    for c in comps:
+        if not isinstance(c, dict):
+            continue
+        rest = dict(c)
+        comp: dict[str, Any] = {}
+        raw_status = str(rest.pop("status", "") or "").strip().lower()
+        proposed_ish = any(
+            k in rest for k in ("proposed_change", "decision_rule", "arms")
+        ) and not rest.get("finding")
+        comp["status"] = _COMP_STATUS.get(
+            raw_status, "proposed" if proposed_ish and not raw_status
+            else "analyzed")
+        comp["comparison_id"] = rest.pop("comparison_id", None) or None
+        for k in _COMP_VARIED_KEYS:
+            if k in rest and rest[k] not in (None, ""):
+                comp["varied"] = rest.pop(k)
+                break
+        for k in _COMP_VARIED_KEYS:
+            rest.pop(k, None)
+        for k in ("arms", "held_fixed", "finding", "decision_rule"):
+            if k in rest:
+                comp[k] = rest.pop(k)
+        comp.update(rest)
+        out.append(comp)
     return out

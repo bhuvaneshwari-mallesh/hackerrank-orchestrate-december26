@@ -28,7 +28,9 @@ rule exactly:
 1. If `outcome_value_usd` is not null, it is the per-qualifying-outcome value \
    for every ad in this case. Do not pass `unit_value_usd` to override it \
    unless the question explicitly states a DIFFERENT number for a SPECIFIC \
-   ad (for example "$22 per qualifying unit for ad_09 and $25 for ad_11").
+   ad (for example, wording of the shape "$18 per qualifying unit for
+   ad_A and $21 for ad_B" -- an invented illustration, not any real
+   request's figures, so that nothing here hands you a case's answer).
 2. If `outcome_value_usd` is null, search the question for per-ad dollar \
    figures. When you find them, pass each ad's OWN stated value as \
    `unit_value_usd` when you call `get_metrics` for that ad, and the same \
@@ -83,6 +85,31 @@ correct `unit_values`.
   the total reviewed, so it can land on the other side of the client's limit \
   from either delivery alone; if any_delivery_fails_limit is true, a \
   measured delivery failed the limit and the pair is not fundable.
+- creative_recommendations_json entries use exactly these keys:
+  ad_variant_id (the ad you would change, or null for a new idea with no
+  base variant), element (the part of the ad -- the opening shot, the
+  headline, the incentive line -- that you would change or keep),
+  proposed_change (what you would do) and reference (the record or
+  timestamp that supports it). Name the element; do not leave it out.
+- comparisons_json entries use exactly these keys: status, which reads
+  "analyzed" for a comparison whose results you read or "proposed" for a
+  test you are suggesting; comparison_id, the real id of a retrieved
+  comparison or null if there is none; arms; varied, naming what differs
+  between the arms; held_fixed; and finding or decision_rule. Where the
+  request prices or dates a test, also give estimated_cost_usd,
+  available_for_test_usd, fits_budget and fits_deadline, under exactly
+  those names.
+- Where a figure is a projection rather than an observed result, say so
+  with status "projected" on that metric instead of "confirmed", which is
+  for figures taken from settled records.
+- A scope's cap is the room in that approved market IN TOTAL, shared by \
+  every ad you fund there -- not an allowance each ad gets. If you fund two \
+  ads in one scope, their allocations together must stay within that one \
+  cap, so split it between them. allocatable_cap_usd on a candidate is the \
+  most that ad could take if it were the only one funded in its scope; it is \
+  a ceiling for that ad, never a licence for each ad to take the whole \
+  market's room. An ad limit, where one exists, caps that single ad within \
+  the scope and applies on top.
 - Size each funded allocation at its full allocatable_cap_usd, which \
   list_candidates gives you, taking candidates in the order the question's \
   own ranking rule prefers until the budget runs out; the last one funded \

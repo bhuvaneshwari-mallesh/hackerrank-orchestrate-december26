@@ -633,6 +633,7 @@ def _check_decision(v, request, truth, allocs, unalloc, budget, eligible,
                     data, as_of, objective, metrics) -> None:
     total = 0.0
     seen: set[tuple[str, str]] = set()
+    per_scope: dict[str, float] = {}
     for a in allocs:
         ad_id = a.get("ad_variant_id")
         scope_id = (a.get("scope") or {}).get("scope_id")
@@ -672,6 +673,27 @@ def _check_decision(v, request, truth, allocs, unalloc, budget, eligible,
         if caps and amt > min(caps) + CENTS:
             v.add("decision", "fail", "over_cap",
                   f"{key} funded {amt} above its cap of {min(caps)}")
+        if scope_id:
+            per_scope[scope_id] = per_scope.get(scope_id, 0.0) + amt
+
+    # A scope's max_spend_usd is the total room in that approved market, shared
+    # by every ad funded there. Checking allocations one at a time passes a plan
+    # that funds two ads in one market at the full cap each and so overspends
+    # it. The published answers settle the reading: case_16 funds ad_69 at $30
+    # and ad_70 at $45 in scope_93, exactly its $75 cap, and no sample row
+    # exceeds a scope's figure. This check was written the same wrong way as
+    # the agent's validator, which is why it certified 29 over-cap plans as
+    # sound -- sharing a rule rather than code is enough to inherit a bug.
+    for scope_id, spent in sorted(per_scope.items()):
+        cap = None
+        for (a_id, s_id), t in truth.items():
+            if s_id == scope_id:
+                cap = t["scope_cap"]
+                break
+        if cap is not None and spent > cap + CENTS:
+            v.add("decision", "fail", "over_scope_cap",
+                  f"allocations in {scope_id} total {round(spent, 2)} against "
+                  f"a scope cap of {cap}, which is the market's total")
 
     if total > budget + CENTS:
         v.add("decision", "fail", "over_budget",

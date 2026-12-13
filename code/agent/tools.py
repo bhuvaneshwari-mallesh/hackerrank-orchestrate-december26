@@ -79,6 +79,9 @@ def list_candidates(case_id: str, ds: Dataset | None = None) -> dict[str, Any]:
                 "reason": limit["reason"],
             },
             "allocatable_cap_usd": _cap(scope["max_spend_usd"], limit),
+            # Said explicitly because reading the cap as per-ad let two ads in
+            # one market each take the whole thing and overspend it.
+            "scope_cap_is_shared_across_ads_in_this_scope": True,
         })
     return {
         "case_id": case_id,
@@ -134,7 +137,7 @@ def get_metrics(
             "objective is net_value but no outcome_value_usd column and no "
             "unit_value_usd override are available for this ad/scope. Re-read "
             "the question for a per-ad contribution figure (e.g. '$22 per "
-            "qualifying unit for ad_09') and pass it as unit_value_usd. "
+            "qualifying unit for ad_A') and pass it as unit_value_usd. "
             "propose_plan will reject a net_value allocation funded without one."
         )
 

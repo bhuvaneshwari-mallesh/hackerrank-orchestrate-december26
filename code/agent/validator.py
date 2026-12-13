@@ -54,6 +54,8 @@ def validate_plan(case_id: str, allocations: list[dict[str, Any]],
     as_of, budget = req["as_of"], float(req["budget_usd"] or 0.0)
     eligible = {s["scope_id"]: s for s in ds.scopes(case_id, eligible_only=True)}
     violations: list[Violation] = []
+    per_scope: dict[str, float] = {}
+    scope_caps: dict[str, float | None] = {}
     advisories: list[dict[str, Any]] = []
     normalised: list[dict[str, Any]] = []
     metrics: list[dict[str, Any]] = []
@@ -111,21 +113,8 @@ def validate_plan(case_id: str, allocations: list[dict[str, Any]],
 
         limit = ds.ad_limit(scope_id, ad_id, as_of)
         cap = _cap(scope["max_spend_usd"], limit)
-        # Funding below the cap is legal -- some questions require holding
-        # money back -- so this is reported, never a violation.
-        if cap is not None and amount < cap - CENTS:
-            advisories.append({
-                "code": "under_cap",
-                "ad_id": ad_id,
-                "scope_id": scope_id,
-                "allocation_usd": amount,
-                "allocatable_cap_usd": cap,
-                "message": (
-                    f"funded ${amount:.2f} of an available ${cap:.2f}; raise it to "
-                    "the cap unless the question gives a reason to hold money back "
-                    "(do not mistake a past delivery's observed_spend_usd for the "
-                    "size of this allocation)"),
-            })
+        per_scope[scope_id] = per_scope.get(scope_id, 0.0) + amount
+        scope_caps[scope_id] = scope["max_spend_usd"]
         if cap is not None and amount > cap + CENTS:
             which = []
             if scope["max_spend_usd"] is not None:
@@ -172,6 +161,43 @@ def validate_plan(case_id: str, allocations: list[dict[str, Any]],
 
         normalised.append({"ad_variant_id": ad_id, "scope": {"scope_id": scope_id},
                            "allocation_usd": amount})
+
+    # A scope's max_spend_usd is the room in that approved market in total,
+    # shared by every ad funded there -- not an allowance each ad gets. The
+    # published answers settle it: case_16 funds ad_69 at $30 and ad_70 at $45
+    # in scope_93, summing to exactly its $75 cap, and no sample row exceeds a
+    # scope's figure. Per-ad ceilings live in ad_limits.sqlite, which the
+    # problem statement describes separately. Checking each allocation on its
+    # own let two ads in one market each take the whole cap and overspend it.
+    for scope_id, spent in sorted(per_scope.items()):
+        cap = scope_caps.get(scope_id)
+        if cap is not None and spent > cap + CENTS:
+            violations.append(Violation(
+                "over_scope_cap",
+                f"allocations in this scope total ${spent:.2f} against a "
+                f"${cap:.2f} cap for the market; the cap is the total for the "
+                "scope, shared by every ad funded in it",
+                None, scope_id))
+
+    # Funding below the room available is legal -- some questions require
+    # holding money back -- so it is reported, never a violation. The room is
+    # per scope, so it is judged once the whole plan is known.
+    for scope_id, spent in sorted(per_scope.items()):
+        cap = scope_caps.get(scope_id)
+        if cap is not None and spent < cap - CENTS:
+            advisories.append({
+                "code": "scope_under_cap",
+                "scope_id": scope_id,
+                "allocated_usd": round(spent, 2),
+                "scope_cap_usd": cap,
+                "message": (
+                    f"funded ${spent:.2f} of the ${cap:.2f} available in this "
+                    "market; raise it unless the question gives a reason to "
+                    "hold money back, an ad limit caps the ads you are funding "
+                    "there, or the budget is spent (do not mistake a past "
+                    "delivery's observed_spend_usd for the size of this "
+                    "allocation)"),
+            })
 
     allocated = round(sum(a["allocation_usd"] for a in normalised), 2)
     if allocated > budget + CENTS:

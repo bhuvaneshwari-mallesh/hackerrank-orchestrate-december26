@@ -229,3 +229,111 @@ def test_validator_rejects_funding_a_failing_or_unconfirmed_secondary(ds):
         "case_01", [{"ad_variant_id": "ad_12", "scope": {"scope_id": "scope_110"},
                      "allocation_usd": 55}], ds=ds)
     assert ok.ok, [v.__dict__ for v in ok.violations]
+
+
+# ---------------------- the scope cap is a market total ----------------------
+# This went wrong in the submitted run and the evaluator shared the mistake,
+# so it is pinned here against the published answers rather than against my
+# reading of them.
+
+def test_scope_cap_is_shared_by_every_ad_funded_in_that_market():
+    """case_16 of the worked samples funds two ads in one scope, summing to
+    exactly that scope's cap -- which only makes sense if the cap is the
+    market's total. Per-ad ceilings live in ad_limits.sqlite instead."""
+    import csv as _csv
+    import json as _json
+
+    from agent.config import DATASET_DIR
+    from agent.data import Dataset
+
+    ds = Dataset()
+    with (DATASET_DIR / "sample_output.csv").open(encoding="utf-8",
+                                                  newline="") as fh:
+        row = {r["case_id"]: r for r in _csv.DictReader(fh)}["case_16"]
+    allocs = _json.loads(row["allocations_json"])
+    in_93 = [a for a in allocs if a["scope"]["scope_id"] == "scope_93"]
+    assert len(in_93) == 2, "case_16 should fund two ads in scope_93"
+    total = sum(float(a["allocation_usd"]) for a in in_93)
+    cap = ds.scope("scope_93")["max_spend_usd"]
+    assert total == cap == 75.0, (
+        f"two ads sum to {total} against a {cap} cap; if the cap were per ad "
+        "there would be no reason for the sum to land on it")
+
+
+def test_no_published_answer_exceeds_a_scope_cap():
+    import collections
+    import csv as _csv
+    import json as _json
+
+    from agent.config import DATASET_DIR
+    from agent.data import Dataset
+
+    ds = Dataset()
+    with (DATASET_DIR / "sample_output.csv").open(encoding="utf-8",
+                                                  newline="") as fh:
+        rows = list(_csv.DictReader(fh))
+    offenders = []
+    for r in rows:
+        per = collections.defaultdict(float)
+        for a in _json.loads(r["allocations_json"]):
+            per[a["scope"]["scope_id"]] += float(a["allocation_usd"])
+        for scope_id, spent in per.items():
+            scope = ds.scope(scope_id) or {}
+            cap = scope.get("max_spend_usd")
+            if cap is not None and spent > cap + 0.01:
+                offenders.append((r["case_id"], scope_id, spent, cap))
+    assert not offenders, f"published answers exceed a scope cap: {offenders}"
+
+
+def test_validator_rejects_two_ads_each_taking_the_whole_scope_cap():
+    from agent.validator import validate_plan
+
+    check = validate_plan("case_37", [
+        {"ad_variant_id": "ad_98", "scope": {"scope_id": "scope_655"},
+         "allocation_usd": 65},
+        {"ad_variant_id": "ad_97", "scope": {"scope_id": "scope_655"},
+         "allocation_usd": 65},
+    ])
+    assert not check.ok
+    assert "over_scope_cap" in {v.code for v in check.violations}
+
+
+def test_validator_allows_two_ads_sharing_the_scope_cap():
+    from agent.validator import validate_plan
+
+    check = validate_plan("case_37", [
+        {"ad_variant_id": "ad_98", "scope": {"scope_id": "scope_655"},
+         "allocation_usd": 40},
+        {"ad_variant_id": "ad_97", "scope": {"scope_id": "scope_655"},
+         "allocation_usd": 25},
+    ])
+    assert "over_scope_cap" not in {v.code for v in check.violations}
+
+
+def test_evaluator_also_catches_an_over_scope_plan():
+    """The evaluator had this wrong the same way the agent did, so it passed
+    29 over-cap plans. It must fail them on its own."""
+    import json as _json
+
+    from evaluation.checks import EvalData, evaluate_case
+    import csv as _csv
+    from agent.config import DATASET_DIR
+
+    with (DATASET_DIR / "marketing_requests.csv").open(encoding="utf-8",
+                                                       newline="") as fh:
+        req = {r["case_id"]: r for r in _csv.DictReader(fh)}["case_37"]
+    row = {
+        "case_id": "case_37",
+        "allocations_json": _json.dumps([
+            {"ad_variant_id": "ad_98", "scope": {"scope_id": "scope_655"},
+             "allocation_usd": 65},
+            {"ad_variant_id": "ad_97", "scope": {"scope_id": "scope_655"},
+             "allocation_usd": 65}]),
+        "unallocated_budget_usd": str(float(req["budget_usd"]) - 130),
+        "decision_metrics_json": "[]", "creative_recommendations_json": "[]",
+        "comparisons_json": "[]", "evidence_refs_json": "[]",
+        "rationale": "x",
+    }
+    verdict = evaluate_case("case_37", row, req, EvalData())
+    assert "over_scope_cap" in {f.code for f in verdict.findings
+                                if f.severity == "fail"}
