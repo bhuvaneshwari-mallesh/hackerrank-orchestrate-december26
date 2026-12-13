@@ -36,6 +36,10 @@ def main() -> int:
     ap.add_argument("--out", default=str(REPO_ROOT / "output.csv"))
     ap.add_argument("--no-resume", action="store_true")
     ap.add_argument("--continue-on-error", action="store_true")
+    ap.add_argument("--workers", type=int, default=1,
+                    help="solve this many cases concurrently (default 1). "
+                         "The rate-limit bucket is shared, so this raises "
+                         "throughput without raising the request rate.")
     args = ap.parse_args()
 
     settings = load_settings(profile=args.profile)
@@ -51,7 +55,7 @@ def main() -> int:
     run_id = args.run_id or f"{args.profile}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
     paths = run_paths(run_id)
     ledger = UsageLedger(paths.ledger, run_id)
-    client = OpenRouterClient(settings, ledger)
+    client = OpenRouterClient(settings, ledger, workers=args.workers)
 
     def sink(trace: CaseTrace) -> None:
         (paths.traces / f"{trace.case_id}.json").write_text(
@@ -60,7 +64,13 @@ def main() -> int:
 
     print(f"run_id={run_id} profile={settings.profile} "
           f"text={settings.text_model} vision={settings.vision_model}")
-    print(f"cases={len(case_ids)} state={paths.root}")
+    print(f"cases={len(case_ids)} workers={args.workers} state={paths.root}")
+
+    total = len(case_ids)
+
+    def progress(stats: dict, case_id: str, outcome: str) -> None:
+        n = stats["solved"] + stats["failed"] + stats["skipped"]
+        print(f"[{n}/{total}] {case_id} {outcome}", flush=True)
 
     stats = execute(
         case_ids, paths,
@@ -68,6 +78,8 @@ def main() -> int:
                                media_cache_dir=paths.media_cache),
         resume=not args.no_resume,
         on_error="continue" if args.continue_on_error else "stop",
+        workers=args.workers,
+        progress=progress,
     )
     print(f"solved={stats['solved']} skipped={stats['skipped']} failed={stats['failed']}")
 

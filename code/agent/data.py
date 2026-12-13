@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import re
 import sqlite3
+import threading
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -38,19 +39,37 @@ class MetricValue:
 
 
 class Dataset:
+    """Read-only view of the dataset, usable from several threads.
+
+    sqlite3 connections are bound to the thread that opened them, so each
+    thread gets its own set, opened on that thread's first query. The requests
+    and briefs are parsed once and never mutated afterwards, so they are
+    shared as they are.
+    """
+
+    _DB_FILES = {
+        "ads": "ads.sqlite",
+        "scopes": "case_scopes.sqlite",
+        "delivery": "delivery_report.sqlite",
+        "outcomes": "outcome_reports.sqlite",
+        "secondary": "secondary_reports.sqlite",
+        "limits": "ad_limits.sqlite",
+        "ab": "ab_tests.sqlite",
+        "video": "video_segment_metrics.sqlite",
+    }
+
     def __init__(self) -> None:
-        self.db = {
-            "ads": _connect("ads.sqlite"),
-            "scopes": _connect("case_scopes.sqlite"),
-            "delivery": _connect("delivery_report.sqlite"),
-            "outcomes": _connect("outcome_reports.sqlite"),
-            "secondary": _connect("secondary_reports.sqlite"),
-            "limits": _connect("ad_limits.sqlite"),
-            "ab": _connect("ab_tests.sqlite"),
-            "video": _connect("video_segment_metrics.sqlite"),
-        }
+        self._local = threading.local()
         self.requests = self._load_requests()
         self.briefs = self._load_briefs()
+
+    @property
+    def db(self) -> dict[str, sqlite3.Connection]:
+        conns = getattr(self._local, "conns", None)
+        if conns is None:
+            conns = {k: _connect(v) for k, v in self._DB_FILES.items()}
+            self._local.conns = conns
+        return conns
 
     # ---------- requests & briefs ----------
 

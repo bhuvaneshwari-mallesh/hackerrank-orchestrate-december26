@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import csv
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable
@@ -67,7 +69,12 @@ def completed_cases(paths: RunPaths) -> set[str]:
 
 
 def save_case(paths: RunPaths, case_id: str, row: dict[str, Any]) -> None:
-    """Atomic write so an interrupted run never leaves a half-written case."""
+    """Atomic write so an interrupted run never leaves a half-written case.
+
+    The temp file is named after the case, so concurrent writers never share
+    one. mkdir is idempotent and safe to call from several threads.
+    """
+    paths.cases.mkdir(parents=True, exist_ok=True)
     tmp = paths.case_file(case_id).with_suffix(".json.tmp")
     tmp.write_text(json.dumps(row, ensure_ascii=False), encoding="utf-8", newline="\n")
     tmp.replace(paths.case_file(case_id))
@@ -80,21 +87,99 @@ def execute(
     *,
     resume: bool = True,
     on_error: str = "stop",
+    workers: int = 1,
+    progress: Callable[[dict[str, int], str, str], None] | None = None,
 ) -> dict[str, int]:
+    """Solve each outstanding case and save it.
+
+    workers > 1 runs cases concurrently. Cases are independent -- each reads
+    the dataset read-only and writes its own per-case file through an atomic
+    rename -- so the only shared state is the rate-limit bucket and the usage
+    ledger, both of which take their own locks. Ordering is not preserved and
+    does not matter: output.csv is assembled from the saved files in the
+    requested case order, not in completion order.
+    """
     done = completed_cases(paths) if resume else set()
-    stats = {"solved": 0, "skipped": 0, "failed": 0}
-    for case_id in case_ids:
-        if case_id in done:
-            stats["skipped"] += 1
-            continue
-        try:
-            save_case(paths, case_id, solve(case_id))
-            stats["solved"] += 1
-        except Exception:
-            stats["failed"] += 1
-            if on_error == "stop":
-                raise
+    todo = [c for c in case_ids if c not in done]
+    skipped = sum(1 for c in case_ids if c in done)
+    stats = {"solved": 0, "skipped": skipped, "failed": 0}
+    if not todo:
+        return stats
+    if workers <= 1:
+        for case_id in todo:
+            try:
+                save_case(paths, case_id, solve(case_id))
+                stats["solved"] += 1
+                if progress:
+                    progress(dict(stats), case_id, "solved")
+            except Exception as exc:
+                stats["failed"] += 1
+                if progress:
+                    progress(dict(stats), case_id, f"failed: {exc}")
+                if on_error == "stop":
+                    raise
+        return stats
+    return _execute_concurrent(todo, paths, solve, stats,
+                               on_error=on_error, workers=workers,
+                               progress=progress)
+
+
+def _execute_concurrent(
+    todo: list[str],
+    paths: RunPaths,
+    solve: Callable[[str], dict[str, Any]],
+    stats: dict[str, int],
+    *,
+    on_error: str,
+    workers: int,
+    progress: Callable[[dict[str, int], str, str], None] | None,
+) -> dict[str, int]:
+    lock = threading.Lock()
+    stop = threading.Event()
+    first_error: list[BaseException] = []
+
+    def run_one(case_id: str) -> None:
+        if stop.is_set():
+            # on_error="stop": do not start new work after a failure, but let
+            # whatever is already running finish and be saved.
+            raise _Skipped(case_id)
+        save_case(paths, case_id, solve(case_id))
+
+    with ThreadPoolExecutor(max_workers=workers,
+                            thread_name_prefix="case") as pool:
+        futures = {pool.submit(run_one, c): c for c in todo}
+        for fut in as_completed(futures):
+            case_id = futures[fut]
+            try:
+                fut.result()
+            except _Skipped:
+                with lock:
+                    stats["skipped"] += 1
+                continue
+            except BaseException as exc:  # noqa: BLE001 - recorded, then re-raised
+                with lock:
+                    stats["failed"] += 1
+                    snapshot = dict(stats)
+                if on_error == "stop":
+                    stop.set()
+                    if not first_error:
+                        first_error.append(exc)
+                if progress:
+                    progress(snapshot, case_id, f"failed: {exc}")
+                continue
+            with lock:
+                stats["solved"] += 1
+                snapshot = dict(stats)
+            if progress:
+                progress(snapshot, case_id, "solved")
+
+    if first_error:
+        raise first_error[0]
     return stats
+
+
+class _Skipped(RuntimeError):
+    """A queued case that was never started because the run is stopping."""
 
 
 def write_output_csv(paths: RunPaths, case_ids: list[str], dest: Path) -> int:
