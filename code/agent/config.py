@@ -27,9 +27,17 @@ MODELS = {
 }
 
 # Pricing confirmed live 2026-12-12 against /models (USD per token).
+# Per-token list rates, as published by GET /api/v1/models. cache_read is the
+# discounted rate for a prompt token served from the provider's cache; on these
+# models it is 5x and 7.5x cheaper than a fresh prompt token, and the agent
+# resends a growing conversation on every tool turn, so most prompt tokens in a
+# run are cache reads. Pricing cached tokens at the full prompt rate overstates
+# a run's cost several-fold.
 PAID_PRICING = {
-    "nvidia/nemotron-3-ultra-550b-a55b": {"prompt": 0.0000003, "completion": 0.0000012},
-    "nvidia/nemotron-3.5-super-vl": {"prompt": 0.00000015, "completion": 0.00000047},
+    "nvidia/nemotron-3-ultra-550b-a55b": {
+        "prompt": 0.0000003, "completion": 0.0000012, "cache_read": 0.00000006},
+    "nvidia/nemotron-3.5-super-vl": {
+        "prompt": 0.00000015, "completion": 0.00000047, "cache_read": 0.00000002},
 }
 
 # Documented OpenRouter free-tier throttles. Verify against live headers before
@@ -90,11 +98,22 @@ def load_settings(require_key: bool = True, profile: str | None = None) -> Setti
     )
 
 
-def estimate_cost_usd(model: str, prompt_tokens: int, completion_tokens: int) -> float | None:
+def estimate_cost_usd(model: str, prompt_tokens: int, completion_tokens: int,
+                      cached_tokens: int = 0) -> float | None:
     """Estimated paid-tier cost for a call, even when it was actually free.
-    Returns None for a model with no recorded paid pricing (e.g. the free-only
-    fallback)."""
+
+    cached_tokens is the portion of prompt_tokens the provider served from
+    cache; it is billed at the cheaper cache_read rate, so it is charged here
+    at that rate and only the remainder at the full prompt rate. Returns None
+    for a model with no recorded paid pricing.
+    """
     rates = PAID_PRICING.get(model.removesuffix(":free"))
     if not rates:
         return None
-    return round(prompt_tokens * rates["prompt"] + completion_tokens * rates["completion"], 8)
+    cached = max(0, min(int(cached_tokens or 0), int(prompt_tokens or 0)))
+    fresh = max(0, int(prompt_tokens or 0) - cached)
+    return round(
+        fresh * rates["prompt"]
+        + cached * rates.get("cache_read", rates["prompt"])
+        + (completion_tokens or 0) * rates["completion"],
+        8)

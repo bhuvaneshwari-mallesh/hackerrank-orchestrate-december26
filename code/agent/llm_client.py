@@ -123,7 +123,9 @@ class OpenRouterClient:
                     # call would have incurred, so usage_report.md can state a
                     # real figure instead of leaving every dev row at $0.
                     est = estimate_cost_usd(
-                        model, usage.get("prompt_tokens") or 0, usage.get("completion_tokens") or 0,
+                        model, usage.get("prompt_tokens") or 0,
+                        usage.get("completion_tokens") or 0,
+                        usage.get("cached_tokens") or 0,
                     )
                     self.ledger.record(
                         case_id=case_id, purpose=purpose, model=model,
