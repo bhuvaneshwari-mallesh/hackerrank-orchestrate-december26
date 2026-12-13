@@ -21,8 +21,34 @@ from pathlib import Path
 from typing import Any
 
 CENTS = 0.01
-REPO_ROOT = Path(__file__).resolve().parents[2]
-DATASET = REPO_ROOT / "dataset"
+
+
+def _dataset_dir() -> Path:
+    """Find dataset/ by walking up, rather than counting directory levels.
+
+    Worked out here rather than imported from the agent: this module is meant
+    to stand alone, so that a mistake in the agent's own path handling cannot
+    quietly redirect the evaluator to the same wrong place. The reason for
+    searching at all is that code.zip ships the contents of code/ at its root,
+    so this file sits one level shallower once extracted than it does in the
+    checkout, and a fixed parent index is right in only one of the two.
+    """
+    import os
+
+    env = os.environ.get("ORCHESTRATE_ROOT")
+    if env:
+        return Path(env).expanduser().resolve() / "dataset"
+    here = Path(__file__).resolve()
+    for base in (*here.parents, Path.cwd().resolve(),
+                 *Path.cwd().resolve().parents):
+        if (base / "dataset").is_dir():
+            return base / "dataset"
+    return (here.parents[2] if len(here.parents) > 2
+            else here.parent) / "dataset"
+
+
+DATASET = _dataset_dir()
+REPO_ROOT = DATASET.parent
 
 AXES = ("evidence", "reasoning", "decision")
 

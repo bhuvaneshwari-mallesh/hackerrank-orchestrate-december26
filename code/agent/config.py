@@ -7,7 +7,31 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+def _find_root() -> Path:
+    """The directory holding dataset/, found rather than assumed.
+
+    In this checkout that is the repository root, two levels above this file
+    (code/agent/config.py). But code.zip is published with the contents of
+    code/ at its root, because SUBMISSION.md asks for evaluation/evaluation.md
+    rather than code/evaluation/evaluation.md -- so once extracted this file
+    sits one level shallower and a fixed parents[2] would point above the
+    extraction directory, where no dataset/ exists. Walking up to whichever
+    ancestor actually holds dataset/ works in both layouts, and ORCHESTRATE_ROOT
+    overrides it for a dataset kept somewhere else entirely.
+    """
+    env = os.environ.get("ORCHESTRATE_ROOT")
+    if env:
+        return Path(env).expanduser().resolve()
+    here = Path(__file__).resolve()
+    for base in (*here.parents, Path.cwd().resolve(), *Path.cwd().resolve().parents):
+        if (base / "dataset").is_dir():
+            return base
+    # Nothing found: fall back to the checkout layout so the paths are still
+    # reportable, and let the caller fail on a missing file with a real path.
+    return here.parents[2] if len(here.parents) > 2 else here.parent
+
+
+REPO_ROOT = _find_root()
 DATASET_DIR = REPO_ROOT / "dataset"
 RUNS_DIR = REPO_ROOT / "runs"
 

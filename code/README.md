@@ -26,15 +26,27 @@ submission.
 
 ## Reproducing `output.csv`
 
-One command, from the repository root:
+One command. From an extracted `code.zip`, with `dataset/` beside `main.py`:
+
+```
+python main.py --profile prod --workers 8
+```
+
+From this checkout, where the code lives under `code/`:
 
 ```
 python code/main.py --profile prod --workers 8
 ```
 
-That reads `dataset/marketing_requests.csv`, solves all 500 cases, and writes
-`output.csv` to the repository root. It takes roughly an hour and costs about
-$5.50 at list prices.
+Either reads `dataset/marketing_requests.csv`, solves all 500 cases, and
+writes `output.csv` beside `dataset/`. It takes about an hour and cost $7.14
+at list prices on the submitted run.
+
+The directory holding `dataset/` is found by walking up from the code rather
+than by counting directory levels, so both layouts work without editing
+anything -- `code.zip` ships the contents of `code/` at its root, so the code
+sits one level shallower there than it does here. Set `ORCHESTRATE_ROOT` to
+point at a dataset kept somewhere else.
 
 State lives under `runs/<run-id>/`: one JSON file per case, one trace per case,
 and the usage ledger. Re-running with `--run-id <id>` resumes and skips any case
@@ -191,9 +203,16 @@ since a coined id reads as a comparison that exists.
 ## The evaluator
 
 ```
-python code/evaluation/main.py --run-id <id>              # full audit
-python code/evaluation/main.py --run-id <id> --no-judge   # no model calls
+python evaluation/main.py --run-id <id>              # full audit
+python evaluation/main.py --run-id <id> --no-judge   # deterministic only, no
+                                                     # model calls at all
 ```
+
+Add `code/` to those paths when running from this checkout. Other flags:
+`--cases a,b,c` for named cases, `--judge-cached-only` to rebuild the report
+from saved judgements without spending anything, `--seed-from <report>` to
+recover judgements from a finished `evaluation.md`, and `--rejudge` to ignore
+the cache.
 
 Writes `code/evaluation/evaluation.md`: one verdict per scored `case_id`, on
 the three axes the problem statement names — evidence, reasoning, decision.
@@ -249,7 +268,8 @@ everything certifies nothing.
 ## Tests
 
 ```
-python -m pytest code/tests -q
+python -m pytest tests -q          # from an extracted code.zip
+python -m pytest code/tests -q     # from this checkout
 ```
 
 No network and no API key: model calls are replaced by scripted fakes. The
