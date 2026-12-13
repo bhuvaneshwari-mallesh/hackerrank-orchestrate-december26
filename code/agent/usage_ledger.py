@@ -28,8 +28,8 @@ class CallRecord:
     cached_tokens: int | None
     reasoning_tokens: int | None
     cost_usd: float | None      # OpenRouter's measured credit cost, not an estimate
-    estimated_paid_cost_usd: float | None = None  # paid-tier estimate, even on :free
     generation_id: str | None
+    estimated_paid_cost_usd: float | None = None  # paid-tier estimate, even on :free
     error: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
 
