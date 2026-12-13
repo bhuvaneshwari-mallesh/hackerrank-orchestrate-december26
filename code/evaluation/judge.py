@@ -31,7 +31,7 @@ the evidence, whether the claims are supported, and whether the plan answers \
 the question that was actually asked. Arithmetic and limit checks have already \
 been done; do not re-derive them, and do not overturn them.
 
-Three axes, each "pass", "warn" or "fail":
+Three axes, each "pass", "warn", "fail" or "finding_rejected":
 
 - evidence: did the agent use the right records for this case, at or before \
 the cutoff, and cite them? Judge coverage and relevance, not arithmetic.
@@ -50,6 +50,13 @@ Rules:
 - "fail" means the output contradicts the evidence or ignores something the \
 question requires. "warn" means defensible but questionable. "pass" means \
 sound on that axis.
+- "finding_rejected" is for one case only: the agent is SOUND on this axis AND \
+a deterministic finding listed below is itself wrong. Use it when you would \
+otherwise have to write a rebuttal of a finding into a "fail". It says the \
+agent was right and the check was not, so never use it to describe a fault of \
+the agent's -- that is "fail" or "warn". Say in "why" which finding is wrong \
+and why. This does not re-derive arithmetic: it reports that a check drew the \
+wrong conclusion from figures you were given.
 - Judge what is there. Do not invent a requirement the question does not state, \
 and do not penalise an answer for omitting something nobody asked for.
 - If the agent reached a sound decision by a different route than you would, \
@@ -143,7 +150,13 @@ def _j(val: Any) -> Any:
         return val
 
 
-VALID = {"pass", "warn", "fail"}
+# "finding_rejected" means the agent is sound on this axis and a deterministic
+# finding is wrong. It exists because the judge previously had nowhere to say
+# that: pass/warn/fail left it only "fail" for disagreement, so a judgement
+# AGREEING with the agent was recorded as the agent failing, and two cases
+# were reported as failures when the judge's own words called them correct.
+VALID = {"pass", "warn", "fail", "finding_rejected"}
+AGENT_SOUND = {"pass", "finding_rejected"}
 
 
 def parse_judgement(raw: str) -> dict[str, Any] | None:

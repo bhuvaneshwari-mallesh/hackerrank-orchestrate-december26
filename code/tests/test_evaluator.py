@@ -327,3 +327,64 @@ def test_axis_and_overall_verdicts_take_the_worst(data, good):
     v.add("decision", "fail", "y", "m")
     assert v.verdict == "fail"
     assert set(AXES) == {"evidence", "reasoning", "decision"}
+
+
+# ------------- the judge needs a way to reject a deterministic finding -------
+# Without it, pass/warn/fail left "fail" as the only slot for disagreement, so
+# a judgement that AGREED with the agent was recorded as the agent failing.
+# Two real cases were reported as failures while the judge's own text said the
+# agent was correct.
+
+def test_judge_may_reject_a_deterministic_finding():
+    from evaluation.judge import VALID, parse_judgement
+
+    assert "finding_rejected" in VALID
+    parsed = parse_judgement(
+        '{"evidence": {"verdict": "pass", "why": "cited"},'
+        ' "reasoning": {"verdict": "finding_rejected",'
+        '  "why": "the possibly_misranked finding is wrong: the cheaper ad has'
+        ' a $0 allocatable cap"},'
+        ' "decision": {"verdict": "pass", "why": "within caps"},'
+        ' "summary": "agent correct, finding wrong"}')
+    assert parsed is not None
+    assert parsed["reasoning"]["verdict"] == "finding_rejected"
+
+
+def test_rejected_finding_clears_a_warn_but_never_a_deterministic_fail():
+    import evaluation.main as m
+
+    class Det:
+        def __init__(self, verdict):
+            self.verdict = verdict
+
+        def axis_verdict(self, axis):
+            return self.verdict
+
+    judge = {axis: {"verdict": "pass", "why": ""} for axis in m.AXES}
+    judge["reasoning"] = {"verdict": "finding_rejected", "why": "check wrong"}
+
+    # An advisory warning is what the judge is entitled to overrule.
+    assert m._axis({"det": Det("warn"), "judge": judge}, "reasoning") == "pass"
+    # A recomputed failure is not: those come from the records themselves.
+    assert m._axis({"det": Det("fail"), "judge": judge}, "reasoning") == "fail"
+    assert m._combined({"det": Det("fail"), "judge": judge}) == "fail"
+
+
+def test_rejected_finding_is_never_a_way_to_record_an_agent_fault():
+    """The vocabulary must keep the two apart: a fault is fail or warn."""
+    from evaluation.judge import AGENT_SOUND, VALID
+
+    assert AGENT_SOUND == {"pass", "finding_rejected"}
+    assert "fail" in VALID and "fail" not in AGENT_SOUND
+    assert "warn" in VALID and "warn" not in AGENT_SOUND
+
+
+def test_report_lines_with_the_new_verdict_round_trip_through_seeding():
+    """--seed-from re-reads a finished report; its regex must accept the
+    underscore in the new verdict or the judgement would be silently lost."""
+    from evaluation.main import _AXIS_LINE
+
+    m = _AXIS_LINE.match(
+        "- _reasoning_ (finding_rejected): the finding is wrong")
+    assert m is not None
+    assert m.group(2) == "finding_rejected"

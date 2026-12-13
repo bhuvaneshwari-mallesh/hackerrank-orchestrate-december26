@@ -1,13 +1,13 @@
 # Evaluation
 
-Generated 2026-12-13T11:04:55+00:00 from `output.csv` against `marketing_requests.csv`.
+Generated 2026-12-13T11:43:26+00:00 from `output.csv` against `marketing_requests.csv`.
 
 Each case is reviewed on three axes, as the problem statement asks: **evidence** (were the right records retrieved, from the correct scope, at or before the cutoff), **reasoning** (are the metrics computed from the right records, do the creative claims follow, does a proposed test answer the question) and **decision** (does the plan follow the objective and respect eligibility, budget and the secondary limit).
 
 Two layers produce each verdict:
 
 - **Deterministic.** Every figure is recomputed from the source records by `code/evaluation/checks.py`, which reads the SQLite files directly and does not call the agent's own tools. An evaluator that reused the agent's arithmetic would agree with it wherever it was wrong, so this layer is written independently. It settles spend, outcome counts, secondary rates, limit verdicts, caps, budget reconciliation and eligibility.
-- **Judged.** A model reads the question's own words and says whether the reasoning follows from the recomputed figures, since `objective` is a label and the operative ranking rule is stated per case. It is given the recomputed figures, not the agent's, so it cannot be argued into accepting a number the data contradicts. It is advisory and cannot overturn a deterministic fail.
+- **Judged.** A model reads the question's own words and says whether the reasoning follows from the recomputed figures, since `objective` is a label and the operative ranking rule is stated per case. It is given the recomputed figures, not the agent's, so it cannot be argued into accepting a number the data contradicts. It is advisory and cannot overturn a deterministic fail. It can answer `finding_rejected` on an axis, meaning the agent is sound there and a deterministic finding is itself wrong; that clears an advisory warning but never a deterministic fail. Without that option a judgement agreeing with the agent had to be written as a rebuttal inside a "fail", which read as the agent failing.
 
 A case's verdict on an axis is the worse of the two layers, and its overall verdict is the worst of its three axes.
 
@@ -15,15 +15,15 @@ A case's verdict on an axis is the worse of the two layers, and its overall verd
 
 - Cases evaluated: **500**
 - Judged by model: **500**
-- Pass: **400** · Warn: **91** · Fail: **9**
+- Pass: **402** · Warn: **91** · Fail: **7**
 
 ### By axis
 
 | axis | pass | warn | fail |
 |---|---|---|---|
 | evidence | 470 | 26 | 4 |
-| reasoning | 448 | 45 | 7 |
-| decision | 469 | 30 | 1 |
+| reasoning | 450 | 45 | 5 |
+| decision | 471 | 28 | 1 |
 
 ### Most frequent deterministic findings
 
@@ -35,7 +35,7 @@ A case's verdict on an axis is the worse of the two layers, and its overall verd
 
 ### Cases to look at first
 
-[case_217](#case_217), [case_245](#case_245), [case_263](#case_263), [case_293](#case_293), [case_308](#case_308), [case_385](#case_385), [case_587](#case_587), [case_611](#case_611), [case_643](#case_643)
+[case_217](#case_217), [case_245](#case_245), [case_263](#case_263), [case_293](#case_293), [case_587](#case_587), [case_611](#case_611), [case_643](#case_643)
 
 ---
 
@@ -2675,18 +2675,18 @@ Deterministic findings:
 
 ### case_308
 
-**Verdict: FAIL** — evidence: pass · reasoning: FAIL · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `max_confirmed_outcomes` · budget $120.0 · cutoff 2026-08-27 · 3 candidate(s) · 1 funded
 
-_The agent correctly applied the question's projection rule and caps; the deterministic finding's concern about raw-outcome ranking is misplaced._
+_Agent correctly projected outcomes per the question's formula, selected the higher-yielding block (ad_131 scope_482 at $112), and left $8 unallocated as required by whole-block booking._
 
 Deterministic findings:
 - **warn** `possibly_misranked` (decision): funded ('ad_131', 'scope_482') at 70.0 while ('ad_132', 'scope_482') at 98.0 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
-- _evidence_ (pass): The agent used the recomputed source records for both eligible scope_482 blocks, cited outcome and secondary reports, and confirmed each block's failure rate is at or below the 10% limit as of the cutoff.
-- _reasoning_ (fail): The question ranks by projected outcomes (quoted budget / historical spend * qualifying outcomes, rounded down), not raw qualifying outcomes. ad_131 projects 12 and ad_132 projects 8, so the agent's ranking and funding of ad_131 follow the stated rule.
-- _decision_ (pass): The plan funds one complete block at its signed amount ($112 for ad_131, within its $112 allocatable cap), leaves $8 unallocated because no partial block is allowed, and respects the failure ceiling.
+- _evidence_ (pass): Agent cited correct source reports for both eligible candidates (ad_131 scope_482 and ad_132 scope_482) and used their allocatable caps (112, 55) from recomputed figures.
+- _reasoning_ (pass): Agent applied the question's projection formula (quoted budget/historical spend × qualifying outcomes, floored) yielding 12 vs 8 outcomes, both meeting secondary limit ≤10%; ranking follows the stated rule.
+- _decision_ (agent sound, deterministic finding rejected): Deterministic finding 'possibly_misranked' incorrectly compares raw qualifying outcomes (70 vs 98); the question mandates projection formula, which agent correctly used, so decision is sound.
 
 ### case_309
 
@@ -3449,18 +3449,18 @@ _The agent soundly picks the most cost-efficient eligible ad (ad_92 at $4.72/out
 
 ### case_385
 
-**Verdict: FAIL** — evidence: pass · reasoning: FAIL · decision: warn
+**Verdict: pass** — evidence: pass · reasoning: pass · decision: pass
 
 Objective `cost_per_outcome` · budget $130.0 · cutoff 2026-10-15 · 2 candidate(s) · 1 funded
 
-_The agent correctly identified that only ad_98 can absorb additional spend, funded it to its $65.00 cap, and left the rest unallocated because ad_97 has zero allocatable capacity; the reasoning and decision are sound despite the misranked warning._
+_Agent correctly identifies only ad_98 can accept additional spend ($65) due to caps, leaving $65 unallocated._
 
 Deterministic findings:
 - **warn** `possibly_misranked` (decision): funded ('ad_98', 'scope_891') at 7.98 while ('ad_97', 'scope_890') at 5.7 was left unfunded and also passes the limit; check the ranking rule this question states (it may rank per dollar rather than outright)
 
-- _evidence_ (pass): The agent used the recomputed source records for both candidates, cited outcome and secondary reports, and all citations are at or before the 2026-10-15 cutoff. Coverage is complete for the two eligible candidates.
-- _reasoning_ (fail): The question asks which additional spend can be used, not which candidate to rank first. ad_97 has allocatable_cap_usd of $0.00, so it cannot receive any spend regardless of its lower cost per outcome. Funding ad_98 at its full $65.00 cap and leaving $65.00 unallocated is the only lawful plan; the agent's reasoning is correct, and the flagged 'possibly_misranked' finding is wrong.
-- _decision_ (pass): The funded plan respects the caps: ad_97 receives $0 because its allocatable cap is $0.00, and ad_98 receives its full $65.00 allocatable cap. The $65.00 unallocated is lawful since no other candidate can accept spend, matching the question's instruction to judge against caps, not the budget total.
+- _evidence_ (pass): Agent cites source reports matching recomputed figures for spend, outcomes, CPO, and uninstall rates; all candidates covered.
+- _reasoning_ (pass): Agent correctly notes ad_97 has $0 allocatable cap, so only ad_98 can receive spend; ranking rule moot.
+- _decision_ (agent sound, deterministic finding rejected): Deterministic finding 'possibly_misranked' is wrong: ad_97 has allocatable_cap_usd 0.0, so cannot be funded regardless of CPO.
 
 ### case_386
 

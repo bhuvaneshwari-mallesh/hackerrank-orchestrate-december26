@@ -41,6 +41,14 @@ from evaluation.judge import judge_case                            # noqa: E402
 ORDER = {"pass": 0, "warn": 1, "fail": 2}
 WORST = {v: k for k, v in ORDER.items()}
 
+# The judge may answer "finding_rejected" on an axis: the agent is sound there
+# and a deterministic finding is wrong. It ranks as sound, and it also clears
+# the deterministic verdict for that axis, which is the whole point -- the
+# judge is saying the check, not the agent, got it wrong. A deterministic
+# FAIL is never cleared this way: those are recomputed from the records, and
+# the report states that the judge cannot overturn them.
+FINDING_REJECTED = "finding_rejected"
+
 
 def _rows(path: Path) -> dict[str, dict]:
     with path.open(encoding="utf-8", newline="") as fh:
@@ -246,7 +254,13 @@ def _axis(payload: dict, axis: str) -> str:
     j = payload.get("judge") or {}
     if "unavailable" in j or axis not in j:
         return det
-    return WORST[max(ORDER[det], ORDER[j[axis]["verdict"]])]
+    judged = j[axis]["verdict"]
+    if judged == FINDING_REJECTED:
+        # The judge is vouching for the agent against a check of ours. That
+        # stands for a warn, which is advisory, but not for a deterministic
+        # fail, which is recomputed from the records.
+        return "fail" if det == "fail" else "pass"
+    return WORST[max(ORDER[det], ORDER[judged])]
 
 
 def _combined(payload: dict) -> str:
@@ -284,7 +298,12 @@ def render(results: dict, case_ids: list[str], source: str, args,
           "`objective` is a label and the operative ranking rule is stated "
           "per case. It is given the recomputed figures, not the agent's, so "
           "it cannot be argued into accepting a number the data contradicts. "
-          "It is advisory and cannot overturn a deterministic fail.", "",
+          "It is advisory and cannot overturn a deterministic fail. It can "
+          "answer `finding_rejected` on an axis, meaning the agent is sound "
+          "there and a deterministic finding is itself wrong; that clears an "
+          "advisory warning but never a deterministic fail. Without that "
+          "option a judgement agreeing with the agent had to be written as a "
+          "rebuttal inside a \"fail\", which read as the agent failing.", "",
           "A case's verdict on an axis is the worse of the two layers, and its "
           "overall verdict is the worst of its three axes.", "",
           "## Summary", "",
@@ -368,12 +387,16 @@ def _render_case(cid: str, p: dict) -> list[str]:
     for axis in AXES:
         node = j.get(axis)
         if isinstance(node, dict) and node.get("why"):
-            L.append(f"- _{axis}_ ({node['verdict']}): {node['why']}")
+            mark = node["verdict"]
+            if mark == FINDING_REJECTED:
+                mark = "agent sound, deterministic finding rejected"
+            L.append(f"- _{axis}_ ({mark}): {node['why']}")
     L.append("")
     return L
 
 
-_AXIS_LINE = re.compile(r"^- _(evidence|reasoning|decision)_ \(([a-z]+)\): (.*)$")
+_AXIS_LINE = re.compile(
+    r"^- _(evidence|reasoning|decision)_ \(([a-z_]+)\): (.*)$")
 
 
 def seed_judgements_from_report(report: Path, run_id: str) -> dict:
