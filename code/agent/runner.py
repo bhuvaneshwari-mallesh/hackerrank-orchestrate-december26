@@ -43,6 +43,12 @@ class RunPaths:
     def traces(self) -> Path:
         return self.root / "traces"
 
+    @property
+    def media_cache(self) -> Path:
+        """Shared across runs on purpose: a creative's pixels do not change
+        between runs, so a description already paid for is reused."""
+        return self.root.parent / "_media_cache"
+
     def case_file(self, case_id: str) -> Path:
         return self.cases / f"{case_id}.json"
 

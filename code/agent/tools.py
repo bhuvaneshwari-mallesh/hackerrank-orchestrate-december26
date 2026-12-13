@@ -384,3 +384,35 @@ def get_all_metrics(
         "candidate_count": len(out),
         "metrics": out,
     }
+
+
+def describe_creative(
+    ad_id: str,
+    client: Any,
+    cache_dir: Any,
+    ds: Dataset | None = None,
+    case_id: str | None = None,
+) -> dict[str, Any]:
+    """What the ad's image or video actually shows, via the vision model.
+
+    get_creative gives the copy, the CTA and the file path; this reads the file
+    itself. Kept as a separate call so a case that never needs the pixels never
+    pays for them, and so the description can be cached per media file.
+    """
+    from pathlib import Path as _Path
+    from .vision import describe_media
+
+    info = get_creative(ad_id, ds=ds)
+    if info.get("error"):
+        return {"ad_id": ad_id, "error": info["error"]}
+    if not info.get("media_exists"):
+        return {"ad_id": ad_id, "media_path": info.get("media_path"),
+                "error": "no media file on disk for this ad; use its ad_copy "
+                         "and cta instead and say the creative was unavailable"}
+    out = describe_media(
+        info["media_abspath"], info["media_kind"] or "", client,
+        _Path(cache_dir), case_id=case_id,
+    )
+    out.update({"ad_id": ad_id, "ad_copy": info.get("ad_copy"),
+                "cta": info.get("cta"), "ad_source": info.get("ad_source")})
+    return out

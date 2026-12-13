@@ -204,6 +204,31 @@ TOOLS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "describe_creative",
+            "description": (
+                "Look at what this ad's image or video actually shows, using "
+                "the vision model, and get a concrete description of the "
+                "subject, on-image text, framing and style (for a video, also "
+                "what changes across it and when). Use it when the question "
+                "turns on a creative element -- which image or scene or on-image "
+                "wording to credit, or what to change in a next test -- and "
+                "get_creative's ad_copy and cta are not enough to answer it. "
+                "Cite what you saw. Skip it when the question is purely about "
+                "the numbers; it costs an extra model call."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "ad_id": {"type": "string", "description": "e.g. 'ad_12'"},
+                },
+                "required": ["ad_id"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "get_peer_benchmarks",
             "description": (
                 "Return peer (competitor) ads and deliveries for this case's "
@@ -274,7 +299,8 @@ TOOL_NAMES = [t["function"]["name"] for t in TOOLS]
 
 # ------------------------------------------------------------- dispatch
 
-def build_toolset(case_id: str, ds: Dataset) -> dict[str, Callable[..., dict[str, Any]]]:
+def build_toolset(case_id: str, ds: Dataset, client: Any = None,
+                  media_cache_dir: Any = None) -> dict[str, Callable[..., dict[str, Any]]]:
     """Bind every tool to this one case_id. The model never supplies case_id;
     it cannot reach another case's evidence through these functions."""
     return {
@@ -295,6 +321,12 @@ def build_toolset(case_id: str, ds: Dataset) -> dict[str, Callable[..., dict[str
             T.get_video_segments(case_id, delivery_id, ds=ds)
         ),
         "get_creative": lambda ad_id, **kw: T.get_creative(ad_id, ds=ds),
+        "describe_creative": lambda ad_id, **kw: (
+            T.describe_creative(ad_id, client, media_cache_dir, ds=ds,
+                                case_id=case_id)
+            if client is not None and media_cache_dir is not None else
+            {"ad_id": ad_id, "error": "vision is not available in this run"}
+        ),
         "get_peer_benchmarks": lambda **kw: T.get_peer_benchmarks(case_id, ds=ds),
         "propose_plan": lambda allocations, unit_values=None, **kw: (
             validate_plan(case_id, allocations, ds=ds, unit_values=unit_values).as_json()

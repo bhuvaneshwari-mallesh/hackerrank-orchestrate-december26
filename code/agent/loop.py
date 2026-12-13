@@ -54,10 +54,12 @@ def solve_case(
     ds: Dataset | None = None,
     *,
     trace_sink: Callable[[CaseTrace], None] | None = None,
+    media_cache_dir: Any = None,
 ) -> dict[str, Any]:
     """Run one case end to end and return its output.csv row as a dict."""
     ds = ds or dataset()
-    funcs = build_toolset(case_id, ds)
+    funcs = build_toolset(case_id, ds, client=client,
+                          media_cache_dir=media_cache_dir)
     trace = CaseTrace(case_id=case_id)
 
     messages: list[dict[str, Any]] = [

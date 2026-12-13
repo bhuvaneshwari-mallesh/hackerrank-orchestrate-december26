@@ -64,7 +64,8 @@ def main() -> int:
 
     stats = execute(
         case_ids, paths,
-        lambda cid: solve_case(cid, client, ds, trace_sink=sink),
+        lambda cid: solve_case(cid, client, ds, trace_sink=sink,
+                               media_cache_dir=paths.media_cache),
         resume=not args.no_resume,
         on_error="continue" if args.continue_on_error else "stop",
     )

@@ -87,6 +87,14 @@ correct `unit_values`.
   get_video_segments / get_creative / get_peer_benchmarks to ground it in a \
   specific timestamp, image detail, or line of copy -- cite it in \
   `reference` and in evidence_refs_json, never a vague description.
+- You cannot see an ad's image or video. When the question turns on what the \
+  creative actually SHOWS -- which scene, product shot, or on-image wording \
+  to credit or to change -- call describe_creative for that ad and base what \
+  you say on the description it returns. Do not infer the visual content from \
+  an ad_id, a file name, a brand, or the ad_copy. If it reports no media on \
+  disk, say the creative was unavailable and reason from ad_copy and cta \
+  instead of describing pixels you were never shown. Skip it entirely when \
+  the question turns only on the numbers: it spends an extra model call.
 - Call propose_plan before you finalize. If it returns ok: false, read the \
   violations, fix the specific allocations named, and call it again. You get \
   one retry; if it still fails, fund only the allocations that validate and \
