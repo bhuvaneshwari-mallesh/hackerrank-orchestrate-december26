@@ -174,7 +174,8 @@ def parse_judgement(raw: str) -> dict[str, Any] | None:
 
 def judge_case(case_id: str, request: dict[str, Any], row: dict[str, Any],
                truth: dict[Any, dict[str, Any]], findings: list[Any],
-               client: Any, max_attempts: int = 2) -> dict[str, Any]:
+               client: Any, max_attempts: int = 2,
+               model: str | None = None) -> dict[str, Any]:
     """Returns the parsed judgement, or an 'unavailable' marker.
 
     A judge that cannot be reached must never silently become a pass: the
@@ -182,12 +183,24 @@ def judge_case(case_id: str, request: dict[str, Any], row: dict[str, Any],
     """
     msg = build_judge_message(case_id, request, row, truth, findings)
     last = ""
+    # Both pinned models reason before answering, and the reasoning is charged
+    # against max_tokens: too low a ceiling and the whole budget goes to
+    # thinking, the content comes back empty and finish_reason is "length".
+    # Reasoning on these payloads settles around 4,000 tokens, so the first
+    # attempt clears that and a retry gives a harder case more room.
+    ceilings = [5000, 8000]
     for attempt in range(1, max_attempts + 1):
         try:
             body = client.chat(
                 [{"role": "system", "content": JUDGE_SYSTEM},
                  {"role": "user", "content": msg}],
-                purpose="judge", case_id=case_id, max_tokens=1400,
+                # This model reasons before answering and the reasoning is
+                # charged against the same budget: at 1400 it spent the lot
+                # thinking and returned no content, so every case retried and
+                # then gave up. The ceiling has to clear the reasoning with
+                # room for the verdict.
+                purpose="judge", case_id=case_id, model=model,
+                max_tokens=ceilings[min(attempt - 1, len(ceilings) - 1)],
             )
         except Exception as exc:                       # noqa: BLE001
             last = f"{type(exc).__name__}: {exc}"

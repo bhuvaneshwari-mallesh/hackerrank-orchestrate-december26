@@ -183,13 +183,44 @@ class Dataset:
             " AND reported_on <= ? ORDER BY reported_on", (delivery_id, metric, as_of))]
         if not rows:
             return MetricValue(None, UNAVAILABLE), None
+        # A row carrying settles_on has a NULL count by schema: it is a
+        # placeholder for a measurement still to land, not a retraction of one
+        # already reported. Taking simply the newest row would let such a
+        # placeholder erase a complete measurement made before it, so the most
+        # recent row that actually carries a figure is the confirmed value, and
+        # a later placeholder is surfaced as a pending revision instead.
+        # Where no row carries a figure, the metric is pending as before, which
+        # is what keeps an unsettled placement unfundable.
+        usable = [r for r in rows
+                  if r["numerator"] is not None and r["denominator"]]
         latest = max(rows, key=lambda r: r["reported_on"])
-        if latest["numerator"] is None:
-            return MetricValue(None, PENDING, latest["report_id"]), latest
-        den = latest["denominator"]
-        if not den:
+        if not usable:
+            if latest["numerator"] is None:
+                return MetricValue(None, PENDING, latest["report_id"]), latest
             return MetricValue(None, UNAVAILABLE, latest["report_id"]), latest
-        return MetricValue(round(latest["numerator"] / den * 100, 2), CONFIRMED, latest["report_id"]), latest
+        best = max(usable, key=lambda r: r["reported_on"])
+        revision = [r for r in rows
+                    if r["numerator"] is None and r.get("settles_on")
+                    and r["reported_on"] > best["reported_on"]]
+        last_confirmed = round(best["numerator"] / best["denominator"] * 100, 2)
+        if revision:
+            # The newest report for this metric is an unsettled placeholder.
+            # The status follows the LATEST report, because a client asking
+            # "is this settled?" means the current one -- case_189 states it
+            # outright: "If the latest audit is pending, defer that ad and use
+            # the settled eligible alternative if available." Reporting
+            # confirmed here would let a placement be funded on a figure the
+            # publisher is still re-cutting. The last complete measurement is
+            # carried alongside so nothing is thrown away and the rationale
+            # can say what was known before the revision opened.
+            nxt = min(revision, key=lambda r: r["reported_on"])
+            row = dict(nxt)
+            row["last_confirmed_value"] = last_confirmed
+            row["last_confirmed_report_id"] = best["report_id"]
+            row["last_confirmed_reported_on"] = best["reported_on"]
+            row["revision_pending"] = True
+            return MetricValue(None, PENDING, nxt["report_id"]), row
+        return MetricValue(last_confirmed, CONFIRMED, best["report_id"]), dict(best)
 
     def ad_limit(self, scope_id: str, ad_id: str, as_of: str) -> dict[str, Any] | None:
         rows = [dict(r) for r in self.db["limits"].execute(

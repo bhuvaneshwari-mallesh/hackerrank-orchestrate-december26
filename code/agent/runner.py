@@ -207,3 +207,66 @@ def write_output_csv(paths: RunPaths, case_ids: list[str], dest: Path) -> int:
                     out[col] = val
             writer.writerow(out)
     return len(case_ids)
+
+
+def rebuild_saved_rows(run_id: str, ds=None, case_ids=None) -> dict:
+    """Re-derive the deterministic columns of saved cases from their traces.
+
+    The model's answers for a case are saved, and these columns are computed
+    from the tool results rather than from the model's prose, so a fix to how
+    they are derived can be applied to a finished run without asking the model
+    anything again. Only decision_metrics_json, evidence_refs_json and
+    comparisons_json are touched: the money comes from the validated plan and
+    the rationale is the model's own words, so neither is rewritten here.
+    """
+    from .data import dataset
+    from .loop import (_metrics_from_trace, refs_from_trace,
+                       sanitise_comparisons)
+
+    ds = ds or dataset()
+    paths = run_paths(run_id)
+    changed, skipped, missing = 0, 0, []
+
+    class _T:
+        """Carries saved tool calls in the shape the builders expect."""
+        def __init__(self, calls):
+            self.tool_calls = calls
+            self.notes: list[str] = []
+
+    for case_file in sorted(paths.cases.glob("*.json")):
+        case_id = case_file.stem
+        if case_ids and case_id not in case_ids:
+            continue
+        saved = json.loads(case_file.read_text(encoding="utf-8"))
+        row = saved.get("row") if isinstance(saved.get("row"), dict) else saved
+        trace_file = paths.traces / f"{case_id}.json"
+        if not trace_file.exists():
+            missing.append(case_id)
+            continue
+        trace = json.loads(trace_file.read_text(encoding="utf-8"))
+        calls = trace.get("tool_calls") or []
+        t = _T(calls)
+        before = (row.get("decision_metrics_json"),
+                  row.get("evidence_refs_json"),
+                  row.get("comparisons_json"))
+        row["decision_metrics_json"] = _metrics_from_trace(case_id, t, ds)
+        row["evidence_refs_json"] = refs_from_trace(
+            case_id, calls, model_refs=row.get("evidence_refs_json"), ds=ds)
+        row["comparisons_json"] = sanitise_comparisons(
+            case_id, row.get("comparisons_json"), t, ds=ds)
+        after = (row["decision_metrics_json"], row["evidence_refs_json"],
+                 row["comparisons_json"])
+        if before == after:
+            skipped += 1
+            continue
+        if isinstance(saved.get("row"), dict):
+            saved["row"] = row
+            saved.setdefault("notes", []).extend(t.notes)
+        else:
+            saved = row
+        tmp = case_file.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(saved, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(case_file)
+        changed += 1
+    return {"changed": changed, "unchanged": skipped,
+            "traces_missing": missing}

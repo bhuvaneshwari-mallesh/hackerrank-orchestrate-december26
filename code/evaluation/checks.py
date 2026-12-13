@@ -113,6 +113,8 @@ class EvalData:
         rows = [dict(r) for r in self.secondary.execute(
             "SELECT * FROM secondary_reports WHERE delivery_id = ? AND metric = ?",
             (delivery_id, metric))]
+        self.last_fraction = None
+        self.revision_pending = False
         if not rows:
             return None, "unavailable", None
         usable = [r for r in rows
@@ -120,8 +122,26 @@ class EvalData:
                   and r["numerator"] is not None and r["denominator"]]
         if usable:
             best = max(usable, key=lambda r: r["reported_on"])
+            # A later numerator-less row means the publisher has re-opened the
+            # measurement, so the latest audit is pending even though an
+            # earlier one completed. Some questions turn on exactly that
+            # ("if the latest audit is pending, defer that ad"), so reading it
+            # as confirmed would have the evaluator contradict a plan that
+            # followed the client's own instruction.
+            later_pending = [r for r in rows
+                             if r["numerator"] is None and r.get("settles_on")
+                             and r["reported_on"] > best["reported_on"]
+                             and r["reported_on"] <= as_of]
+            if later_pending:
+                self.last_fraction = None
+                self.revision_pending = True
+                nxt = min(later_pending, key=lambda r: r["reported_on"])
+                return None, "pending", nxt["report_id"]
             rate = round(100.0 * best["numerator"] / best["denominator"], 2)
+            self.last_fraction = (float(best["numerator"]),
+                                  float(best["denominator"]))
             return rate, "confirmed", best["report_id"]
+        self.last_fraction = None
         if any(r.get("settles_on") for r in rows):
             nxt = next(r for r in rows if r.get("settles_on"))
             return None, "pending", nxt["report_id"]
@@ -255,7 +275,14 @@ def evaluate_case(case_id: str, row: dict[str, Any], request: dict[str, Any],
     by_scope = {s["scope_id"]: s for s in scopes}
     dels = data.deliveries_for([s["scope_id"] for s in scopes])
     del_ids = [d["delivery_id"] for d in dels]
-    pairs = {(d["ad_id"], d["scope_id"]): d for d in dels}
+    # Several delivery records can belong to one (ad, scope) pair. A dict
+    # comprehension here would silently keep the last of them and then
+    # disagree with any figure computed from the others, so the deliveries are
+    # grouped and pooled below.
+    grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for d in dels:
+        grouped.setdefault((d["ad_id"], d["scope_id"]), []).append(d)
+    pairs = {k: rows[0] for k, rows in grouped.items()}
 
     allocs = _load(row, "allocations_json")
     metrics = _load(row, "decision_metrics_json")
@@ -270,17 +297,60 @@ def evaluate_case(case_id: str, row: dict[str, Any], request: dict[str, Any],
 
     # ---------------- recompute the truth for every candidate ----------------
     truth: dict[tuple[str, str], dict[str, Any]] = {}
-    for (ad_id, scope_id), d in pairs.items():
-        count, ostat, orep = data.outcome_count(d["delivery_id"], event, as_of)
-        rate, sstat, srep = data.secondary_rate(d["delivery_id"], metric, as_of)
+    for (ad_id, scope_id), rows in grouped.items():
+        counts, ostats, oreps = [], [], []
+        fracs, sstats, sreps, rates = [], [], [], []
+        for d in rows:
+            c, ostat, orep = data.outcome_count(d["delivery_id"], event, as_of)
+            counts.append(c); ostats.append(ostat); oreps.append(orep)
+            r, sstat, srep = data.secondary_rate(d["delivery_id"], metric,
+                                                 as_of)
+            rates.append(r); sstats.append(sstat); sreps.append(srep)
+            fracs.append(getattr(data, "last_fraction", None))
+
+        # Totals, not an average of rates: a mean would weight a small
+        # delivery equally with a large one.
+        confirmed = [(c, d) for c, st, d in zip(counts, ostats, rows)
+                     if st == "confirmed" and c is not None]
+        if confirmed:
+            count = sum(c for c, _ in confirmed)
+            ostat = ("confirmed" if len(confirmed) == len(rows)
+                     else "partial_window")
+            spend = round(sum(_num(d["spend_usd"]) or 0.0
+                              for _, d in confirmed), 2)
+        else:
+            count, ostat = None, (ostats[0] if ostats else "unavailable")
+            spend = round(sum(_num(d["spend_usd"]) or 0.0 for d in rows), 2)
+
+        if all(st == "confirmed" for st in sstats) and all(fracs):
+            num = sum(f[0] for f in fracs)
+            den = sum(f[1] for f in fracs)
+            rate = round(100.0 * num / den, 2) if den else None
+            sstat = "confirmed"
+        else:
+            rate = rates[0] if len(rows) == 1 else None
+            sstat = sstats[0] if sstats else "unavailable"
         meets = None
         if rate is not None and limit is not None:
             meets = rate <= limit + 1e-9 if op == "<=" else rate >= limit - 1e-9
+        # A pooled rate that passes can still hide a delivery that failed.
+        any_fail = any(
+            r is not None and limit is not None and st == "confirmed"
+            and not (r <= limit + 1e-9 if op == "<=" else r >= limit - 1e-9)
+            for r, st in zip(rates, sstats))
+
         truth[(ad_id, scope_id)] = {
-            "delivery_id": d["delivery_id"], "spend": _num(d["spend_usd"]),
-            "count": count, "outcome_status": ostat, "outcome_report": orep,
-            "rate": rate, "secondary_status": sstat, "secondary_report": srep,
-            "meets_limit": meets,
+            "delivery_id": rows[0]["delivery_id"],
+            "delivery_ids": [d["delivery_id"] for d in rows],
+            "delivery_count": len(rows),
+            "spend": spend, "spend_all": round(
+                sum(_num(d["spend_usd"]) or 0.0 for d in rows), 2),
+            "count": count, "outcome_status": ostat,
+            "outcome_report": next((x for x in oreps if x), None),
+            "rate": rate, "secondary_status": sstat,
+            "secondary_report": next((x for x in sreps if x), None),
+            "meets_limit": meets, "any_delivery_fails_limit": any_fail,
+            "per_delivery_rates": rates,
             "scope_cap": _num(by_scope[scope_id].get("max_spend_usd")),
             "eligible": scope_id in eligible,
         }
@@ -304,7 +374,19 @@ def _load(row: dict[str, Any], key: str) -> list[dict[str, Any]]:
         val = json.loads(raw)
     except (TypeError, json.JSONDecodeError):
         return []
-    return val if isinstance(val, list) else []
+    if not isinstance(val, list):
+        return []
+    # Entries are normalised to objects here, once, so every check below can
+    # assume a mapping. A bare id string is read as that id with no stated
+    # claim, which is what it is -- the evaluator reports the output's shape
+    # rather than crashing on it.
+    out: list[dict[str, Any]] = []
+    for item in val:
+        if isinstance(item, dict):
+            out.append(item)
+        elif isinstance(item, str):
+            out.append({"source_id": item, "_was_bare_string": True})
+    return out
 
 
 # --------------------------------- evidence ---------------------------------
@@ -344,8 +426,16 @@ def _check_evidence(v, row, request, data, truth, eligible, del_ids,
     scope_ids = sorted({s["scope_id"] for s in data.case_scopes(case_id)})
     known = data.known_source_ids(del_ids, scope_ids, ad_ids, as_of,
                                   case_id=case_id)
+    # An entry may be an object or, as this agent sometimes emitted, a bare id
+    # string. The evaluator reads both rather than crashing on the shape: its
+    # job is to report what the output says, not to require a shape of it.
     cited = []
     for r in refs:
+        if isinstance(r, str):
+            cited.append(r)
+            continue
+        if not isinstance(r, dict):
+            continue
         for key in ("source_id", "id", "report_id", "reference", "source"):
             if isinstance(r.get(key), str):
                 cited.append(r[key])

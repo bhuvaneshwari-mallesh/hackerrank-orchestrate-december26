@@ -64,6 +64,16 @@ correct `unit_values`.
   candidates you actually evaluated. Use get_metrics for a single pair only \
   to re-check one candidate with a per-ad unit value or incentive you did \
   not pass the first time.
+- An ad can run in the same scope across more than one delivery record. \
+  When a metrics result carries a `pooled` block with delivery_count above \
+  one, rank and report that candidate on `pooled`, which totals the \
+  deliveries: the funding decision, the caps and the limit all apply to the \
+  ad-and-scope pair, not to one of its deliveries. A single delivery's \
+  figures describe only part of the pair, and which one comes first is \
+  arbitrary. Note that the pooled secondary rate is the total flagged over \
+  the total reviewed, so it can land on the other side of the client's limit \
+  from either delivery alone; if any_delivery_fails_limit is true, a \
+  measured delivery failed the limit and the pair is not fundable.
 - Size each funded allocation at its full allocatable_cap_usd, which \
   list_candidates gives you, taking candidates in the order the question's \
   own ranking rule prefers until the budget runs out; the last one funded \

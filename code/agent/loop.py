@@ -275,6 +275,12 @@ def _build_row(case_id: str, parsed: dict[str, Any], plan: dict[str, Any],
     row["allocations_json"] = plan["allocations"]
     row["unallocated_budget_usd"] = plan["unallocated_budget_usd"]
     row["decision_metrics_json"] = _metrics_from_trace(case_id, trace, ds)
+    row["evidence_refs_json"] = refs_from_trace(
+        case_id, [c.__dict__ if hasattr(c, "__dict__") else c
+                  for c in trace.tool_calls],
+        model_refs=parsed.get("evidence_refs_json"), ds=ds)
+    row["comparisons_json"] = sanitise_comparisons(
+        case_id, row.get("comparisons_json"), trace, ds=ds)
     rationale = parsed.get("rationale")
     row["rationale"] = rationale if isinstance(rationale, str) else ""
     if not row["rationale"]:
@@ -353,24 +359,35 @@ def _metrics_from_trace(case_id: str, trace: CaseTrace,
     # terms its question states. The priced result is the one the decision
     # rests on, so it must win -- keeping the first result would report a null
     # net_value for a placement that was funded on a stated unit value.
-    best: dict[tuple[str, str, str], tuple[int, dict[str, Any], str, str]] = {}
-    order: list[tuple[str, str, str]] = []
+    # One record per (ad, scope) pair, which is how the output is keyed and how
+    # funding, caps and limits are decided. Where a pair has several delivery
+    # records, the pooled totals describe it; emitting one record per delivery
+    # would repeat the pair's key and report only part of it under each.
+    best: dict[tuple[str, str], tuple[int, dict[str, Any]]] = {}
+    order: list[tuple[str, str]] = []
     for idx, res in enumerate(results):
         ad_id, scope_id = res.get("ad_id"), res.get("scope_id")
         if not ad_id or not scope_id:
             continue
-        for d in res.get("deliveries") or []:
-            key = (ad_id, scope_id, d.get("delivery_id") or "")
-            if key not in best:
-                order.append(key)
-                best[key] = (idx, d, ad_id, scope_id)
+        figures = res.get("pooled")
+        if not figures:
+            rows = res.get("deliveries") or []
+            if not rows:
                 continue
-            prev_idx, prev_d, _, _ = best[key]
-            if _prefer(d, prev_d, objective, idx, prev_idx):
-                best[key] = (idx, d, ad_id, scope_id)
+            figures = rows[0] if len(rows) == 1 else None
+            if figures is None:
+                continue
+        key = (ad_id, scope_id)
+        if key not in best:
+            order.append(key)
+            best[key] = (idx, figures)
+            continue
+        prev_idx, prev = best[key]
+        if _prefer(figures, prev, objective, idx, prev_idx):
+            best[key] = (idx, figures)
 
-    for key in order:
-        _, d, ad_id, scope_id = best[key]
+    for ad_id, scope_id in order:
+        _, d = best[(ad_id, scope_id)]
         sec = dict(d.get("secondary") or {})
         outcomes = d.get("qualifying_outcomes")
         if isinstance(outcomes, float) and outcomes.is_integer():
@@ -388,6 +405,10 @@ def _metrics_from_trace(case_id: str, trace: CaseTrace,
                 ("name", "value", "unit", "status",
                  "operator", "limit", "meets_limit")
             }
+        if (d.get("delivery_count") or 1) > 1:
+            # Say so in the record, so a reader can see the figures are totals
+            # rather than wonder which delivery they came from.
+            record["pooled_delivery_ids"] = d.get("delivery_ids")
         out.append(record)
     return out
 
@@ -413,3 +434,199 @@ def _prefer(new: dict[str, Any], old: dict[str, Any], objective: str,
     if new_has != old_has:
         return new_has
     return new_idx > old_idx
+
+
+# --------------------------------------------------------------- evidence
+
+def _n(val: Any) -> Any:
+    """Read an integral float as the integer it is, for readable prose."""
+    if isinstance(val, float) and val.is_integer():
+        return int(val)
+    return val
+
+
+def refs_from_trace(case_id: str, trace_calls: list[dict[str, Any]],
+                    model_refs: Any = None,
+                    ds: Dataset | None = None) -> list[dict[str, Any]]:
+    """evidence_refs_json built from the records the run actually read.
+
+    The contract asks for "the record you relied on" in source_id and "the
+    claim it supports" in detail. Left to the model, this drifted three ways:
+    some rows cited the TOOL used (`get_all_metrics`) rather than a record,
+    some listed bare id strings with no claim at all, and the objects that did
+    carry a claim put it under `description`. None of that is resolvable
+    evidence.
+
+    So the citations are derived here from the tool results in the trace, the
+    same way decision_metrics is: every id named is one the run genuinely
+    retrieved, and every claim is restated from the figures rather than from
+    the model's recollection. A model-supplied entry is kept only when its
+    source_id names a record this case can reach, so real detail the model
+    wrote is not discarded.
+    """
+    ds = ds or dataset()
+    req = ds.request(case_id)
+    as_of = req["as_of"] if req else None
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    def add(source_id: Any, detail: str) -> None:
+        if not isinstance(source_id, str) or not source_id or source_id in seen:
+            return
+        seen.add(source_id)
+        out.append({"source_id": source_id, "detail": detail})
+
+    metrics: list[dict[str, Any]] = []
+    for call in trace_calls or []:
+        res = call.get("result")
+        if not isinstance(res, dict):
+            continue
+        name = call.get("name")
+        if name == "get_all_metrics":
+            metrics.extend(res.get("metrics") or [])
+        elif name == "get_metrics":
+            metrics.append(res)
+        elif name == "get_comparison":
+            for c in (res.get("comparisons") or
+                      ([res] if res.get("comparison_id") else [])):
+                bits = []
+                for a in c.get("arms") or []:
+                    if not isinstance(a, dict):
+                        continue
+                    for d in a.get("deliveries") or []:
+                        bits.append(
+                            f"{d.get('ad_id')} {_n(d.get('qualifying_outcomes'))} "
+                            f"outcomes on ${d.get('spend_usd')}")
+                add(c.get("comparison_id"),
+                    "comparison varying "
+                    + str(c.get("changed_element") or "an element")
+                    + (f"; {'; '.join(bits)}" if bits else "")
+                    + (f"; held fixed: {c['held_fixed']}"
+                       if c.get("held_fixed") else ""))
+        elif name == "get_video_segments":
+            for seg in res.get("segments") or []:
+                add(seg.get("segment_report_id"),
+                    f"{seg.get('ad_id') or 'ad'} segment "
+                    f"{seg.get('starts_at') or ''}-{seg.get('ends_at') or ''}: "
+                    f"{seg.get('playbacks')} playbacks, "
+                    f"{seg.get('cta_clicks')} CTA clicks")
+
+    for m in metrics:
+        ad_id, scope_id = m.get("ad_id"), m.get("scope_id")
+        p = m.get("pooled") or {}
+        rows = m.get("deliveries") or []
+        figures = p or (rows[0] if len(rows) == 1 else {})
+        where = f"{ad_id} in {scope_id}"
+        count = figures.get("qualifying_outcomes")
+        spend = figures.get("spend_usd")
+        pooled_note = ""
+        if (p.get("delivery_count") or 1) > 1:
+            pooled_note = (f" (totalled across "
+                           f"{', '.join(p.get('delivery_ids') or [])})")
+        for sid in (p.get("outcome_source_ids")
+                    or ([figures.get("outcome_source_id")]
+                        if figures.get("outcome_source_id") else [])):
+            if count is None:
+                add(sid, f"{where}: {m.get('success_event') or 'outcome'} count "
+                         f"not settled at {as_of}{pooled_note}")
+            else:
+                add(sid, f"{where}: {_n(count)} qualifying "
+                         f"{m.get('success_event') or 'outcomes'} on "
+                         f"${spend} spend{pooled_note}")
+        sec = figures.get("secondary") or {}
+        for sid in (sec.get("report_ids")
+                    or ([sec.get("report_id")] if sec.get("report_id") else [])):
+            if sec.get("value") is None:
+                add(sid, f"{where}: {sec.get('name') or 'secondary metric'} "
+                         f"{sec.get('status')} at {as_of}")
+            else:
+                add(sid, f"{where}: {sec.get('name') or 'secondary metric'} "
+                         f"{sec.get('value')}% against a "
+                         f"{sec.get('operator') or ''}{sec.get('limit')}% limit"
+                         + ("" if sec.get("meets_limit") is None else
+                            f", {'meets' if sec['meets_limit'] else 'fails'} it"))
+
+    # Keep what the model cited when it names a record, so a claim it wrote
+    # about a record nothing above covers is not lost.
+    known = _known_ids(case_id, ds)
+    if isinstance(model_refs, list):
+        for r in model_refs:
+            if isinstance(r, str):
+                sid, detail = r, ""
+            elif isinstance(r, dict):
+                sid = r.get("source_id") or r.get("id") or r.get("report_id")
+                detail = str(r.get("detail") or r.get("description")
+                             or r.get("covers") or "")
+            else:
+                continue
+            if isinstance(sid, str) and sid in known:
+                add(sid, detail or "cited by the plan")
+    return out
+
+
+def _known_ids(case_id: str, ds: Dataset) -> set[str]:
+    """Record ids this case can legitimately cite."""
+    req = ds.request(case_id)
+    if not req:
+        return set()
+    as_of = req["as_of"]
+    scopes = ds.scopes(case_id) + ds.peer_scopes()
+    scope_ids = [s["scope_id"] for s in scopes]
+    dels = ds.deliveries(scope_ids)
+    known: set[str] = {case_id}
+    known.update(scope_ids)
+    for d in dels:
+        known.add(d["delivery_id"])
+        known.add(d["ad_id"])
+        for r in ds.outcome_rows(d["delivery_id"], as_of):
+            known.add(r["report_id"])
+        sec = ds.secondary_rows(d["delivery_id"], as_of) if hasattr(
+            ds, "secondary_rows") else []
+        for r in sec:
+            known.add(r["report_id"])
+    return known
+
+
+def sanitise_comparisons(case_id: str, comparisons: Any, trace: Any,
+                         ds: Dataset | None = None) -> list[dict[str, Any]]:
+    """Keep the content, drop a comparison_id that names no record.
+
+    comparison_id is a citation, and a run that reasoned about an evidence
+    conflict sometimes coined an id for it (`planning_deck_attribution_check`),
+    which reads as a comparison that exists. The observation is usually worth
+    keeping, so the id is set to null and the entry marked as the agent's own
+    reading rather than a reported comparison; an entry already marked
+    proposed keeps its null id, as the published answers write them.
+    """
+    if not isinstance(comparisons, list):
+        return []
+    ds = ds or dataset()
+    real: set[str] = set()
+    for call in (trace.tool_calls if hasattr(trace, "tool_calls") else []):
+        res = getattr(call, "result", None)
+        if res is None and isinstance(call, dict):
+            res = call.get("result")
+        if not isinstance(res, dict):
+            continue
+        for c in res.get("comparisons") or []:
+            if isinstance(c, dict) and c.get("comparison_id"):
+                real.add(c["comparison_id"])
+    out = []
+    for c in comparisons:
+        if not isinstance(c, dict):
+            continue
+        c = dict(c)
+        cid = c.get("comparison_id")
+        status = str(c.get("status") or "").strip().lower()
+        if isinstance(cid, str) and cid not in real:
+            c["comparison_id"] = None
+            if status not in ("proposed", "planned", "recommended"):
+                c["status"] = c.get("status") or "agent_reading"
+                c["basis"] = ("derived from the delivery-level records cited in "
+                              "evidence_refs_json, not a reported comparison")
+            if hasattr(trace, "notes"):
+                trace.notes.append(
+                    f"comparison_id '{cid}' matched no retrieved comparison; "
+                    "set to null and marked as the agent's own reading")
+        out.append(c)
+    return out

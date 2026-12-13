@@ -89,6 +89,7 @@ class OpenRouterClient:
         response_format: dict[str, Any] | None = None,
         temperature: float = 0.0,
         max_tokens: int | None = None,
+        reasoning: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         model = model or self.settings.text_model
         payload: dict[str, Any] = {
@@ -98,6 +99,12 @@ class OpenRouterClient:
             # Makes OpenRouter return measured credit cost alongside token counts.
             "usage": {"include": True},
         }
+        if reasoning:
+            # This model reasons before answering and the reasoning is charged
+            # against max_tokens, so it will spend the whole ceiling thinking
+            # and return nothing. Capping the reasoning leaves room for the
+            # answer and is far cheaper than raising the ceiling.
+            payload["reasoning"] = reasoning
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice or "auto"
@@ -107,7 +114,9 @@ class OpenRouterClient:
             payload["max_tokens"] = max_tokens
 
         last_error = None
+        attempts_made = 0
         for attempt in range(1, self.max_attempts + 1):
+            attempts_made = attempt
             self.bucket.take()
             started = time.monotonic()
             status: int | None = None
@@ -153,8 +162,20 @@ class OpenRouterClient:
                         estimated_paid_cost_usd=est, **usage,
                     )
                     return body
-                last_error = f"HTTP {status}: {resp.text[:300]}"
-                retryable = status == 429 or status >= 500
+                body_text = resp.text[:300]
+                last_error = f"HTTP {status}: {body_text}"
+                # 402 in_flight_budget_exhausted is not "out of credit": the
+                # provider reserves budget per concurrent request and refuses
+                # one that would overcommit the remaining balance, telling the
+                # caller to retry once in-flight requests settle. Treating it
+                # as fatal loses a case that would have succeeded moments
+                # later; a genuine out-of-credit 402 still fails, just after
+                # the backoff.
+                in_flight = ("in_flight" in body_text
+                             or "in-flight" in body_text
+                             or "in flight" in body_text)
+                retryable = (status == 429 or status >= 500
+                             or (status == 402 and in_flight))
                 # The provider says how long to wait when it throttles; obeying
                 # it beats guessing, and keeps concurrent workers from hammering
                 # a limit that has already been hit.
@@ -183,7 +204,8 @@ class OpenRouterClient:
                 backoff = max(backoff, min(120.0, retry_after))
             time.sleep(backoff)
 
-        raise RateLimitExhausted(f"{purpose} failed after {self.max_attempts} attempts: {last_error}")
+        raise RateLimitExhausted(
+            f"{purpose} failed after {attempts_made} attempt(s): {last_error}")
 
 
 def _retry_after_seconds(headers: Any) -> float | None:

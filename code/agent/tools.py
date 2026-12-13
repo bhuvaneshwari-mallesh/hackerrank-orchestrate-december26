@@ -186,11 +186,107 @@ def get_metrics(
                 "window_days": (sec_row or {}).get("window_days"),
                 "report_id": (sec_row or {}).get("report_id"),
                 "settles_on": (sec_row or {}).get("settles_on"),
+                # A complete measurement that a later placeholder row is
+                # re-cutting: the figure stands, but say so in the rationale.
+                "revision_pending": (sec_row or {}).get("revision_pending", False),
+                "last_confirmed_value": (sec_row or {}).get("last_confirmed_value"),
+                "last_confirmed_report_id": (sec_row or {}).get("last_confirmed_report_id"),
             },
         })
-    return {"case_id": case_id, "ad_id": ad_id, "scope_id": scope_id,
-            "as_of": as_of, "success_event": event, "deliveries": out,
-            "warning": warning}
+    pooled = pool_deliveries(out, unit_value_usd, incentive_usd,
+                             req["secondary_operator"],
+                             req["secondary_limit_pct"])
+    result = {"case_id": case_id, "ad_id": ad_id, "scope_id": scope_id,
+              "as_of": as_of, "success_event": event,
+              "unit_value_source": unit_value_source,
+              "deliveries": out, "pooled": pooled, "warning": warning}
+    if len(out) > 1:
+        result["note"] = (
+            f"this ad ran in this scope across {len(out)} delivery records. "
+            "Rank and report the pair on `pooled`, which totals them; a single "
+            "delivery describes only part of the pair."
+        )
+    return result
+
+
+def pool_deliveries(rows: list[dict[str, Any]], unit_value_usd: float | None,
+                    incentive_usd: float | None, operator: str | None,
+                    limit: float | None) -> dict[str, Any]:
+    """One (ad, scope) pair's evidence, totalled across its deliveries.
+
+    An ad can run in the same scope across more than one delivery record. The
+    funding decision, the scope cap and the ad limit are all per (ad, scope),
+    and decision_metrics_json is keyed that way too, so a pair cannot be
+    represented by one of its deliveries: reading only the first understates or
+    overstates the pair, and which delivery happens to be first is arbitrary.
+
+    The pooled rate is the aggregate -- total spend over total outcomes, and
+    total flagged over total reviewed -- never the mean of per-delivery rates,
+    which would weight a small delivery equally with a large one.
+
+    No sample case has a duplicated pair, so the published answers do not
+    settle this; the treatment follows from the output's own shape. Ten of the
+    500 scored cases are affected.
+    """
+    conf = [r for r in rows if r["outcome_status"] == CONFIRMED
+            and r["qualifying_outcomes"] is not None]
+    spend_all = round(sum(float(r["spend_usd"]) for r in rows), 2)
+    if not conf:
+        outcomes, status = None, (rows[0]["outcome_status"] if rows
+                                  else "unavailable")
+    else:
+        outcomes = sum(float(r["qualifying_outcomes"]) for r in conf)
+        status = CONFIRMED if len(conf) == len(rows) else "partial_window"
+    # Spend is pooled over the deliveries whose outcomes are counted, so the
+    # rate's numerator and denominator cover the same deliveries.
+    spend = round(sum(float(r["spend_usd"]) for r in conf), 2) if conf else spend_all
+    cpo = (round(spend / outcomes, 2)
+           if outcomes else None)
+    net = None
+    if outcomes is not None and unit_value_usd is not None:
+        net = round(outcomes * (unit_value_usd - (incentive_usd or 0.0))
+                    - spend, 2)
+    sec_rows = [r["secondary"] for r in rows]
+    usable = [x for x in sec_rows if x["status"] == CONFIRMED
+              and x.get("numerator") is not None
+              and x.get("denominator")]
+    if usable and len(usable) == len(sec_rows):
+        num = sum(float(x["numerator"]) for x in usable)
+        den = sum(float(x["denominator"]) for x in usable)
+        rate = round(num / den * 100, 2) if den else None
+        sec_status = CONFIRMED
+    else:
+        num = den = rate = None
+        sec_status = (sec_rows[0]["status"] if sec_rows else "unavailable")
+    return {
+        "delivery_ids": [r["delivery_id"] for r in rows],
+        "delivery_count": len(rows),
+        "spend_usd": spend,
+        "spend_usd_all_deliveries": spend_all,
+        "qualifying_outcomes": outcomes,
+        "outcome_status": status,
+        "outcome_source_ids": [r["outcome_source_id"] for r in rows
+                               if r.get("outcome_source_id")],
+        "cost_per_outcome_usd": cpo,
+        "net_value_usd": net,
+        "unit_value_used_usd": unit_value_usd,
+        "incentive_used_usd": incentive_usd,
+        "secondary": {
+            "name": sec_rows[0]["name"] if sec_rows else None,
+            "value": rate, "unit": "percent", "status": sec_status,
+            "operator": operator, "limit": limit,
+            "meets_limit": check_limit(rate, operator, limit, sec_status),
+            "numerator": num, "denominator": den,
+            # The funding gate stays per delivery: a pair whose pooled rate
+            # passes can still contain a measured delivery that failed, and
+            # the pooled mean would hide it. Pooling is how the pair is
+            # REPORTED; this flag is what disqualifies it.
+            "any_delivery_fails_limit": any(
+                x["meets_limit"] is False for x in sec_rows),
+            "report_ids": [x.get("report_id") for x in sec_rows
+                           if x.get("report_id")],
+        },
+    }
 
 
 def check_limit(value: float | None, operator: str | None,

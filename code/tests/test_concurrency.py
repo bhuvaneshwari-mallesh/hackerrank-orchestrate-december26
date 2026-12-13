@@ -262,3 +262,98 @@ def test_retry_after_accepts_epoch_milliseconds():
     ms = (_t.time() + 30) * 1000
     got = _retry_after_seconds({"X-RateLimit-Reset": str(int(ms))})
     assert got == pytest.approx(30, abs=3)
+
+
+class _FakeResp:
+    def __init__(self, status, text="", headers=None):
+        self.status_code = status
+        self.text = text
+        self.headers = headers or {}
+
+    def json(self):
+        return json.loads(self.text)
+
+
+def _client(responses):
+    """A client whose POSTs replay a scripted list, with no real session."""
+    from agent.config import Settings
+    from agent.llm_client import OpenRouterClient
+    from agent.usage_ledger import UsageLedger
+    import tempfile
+
+    st = Settings(api_key="k", app_title="t", app_url="u", profile="prod",
+                  text_model="m", vision_model="v")
+    tmp = Path(tempfile.mkdtemp()) / "l.jsonl"
+    c = OpenRouterClient(st, UsageLedger(tmp, "r"), max_attempts=4)
+    c.bucket.refill_per_sec = 1e6          # don't throttle the test
+    calls = {"n": 0}
+
+    class Sess:
+        def post(self, *a, **k):
+            i = calls["n"]
+            calls["n"] += 1
+            return responses[min(i, len(responses) - 1)]
+
+    c._local.session = Sess()
+    import agent.llm_client as mod
+    mod.time.sleep = lambda *_: None       # no real backoff in tests
+    return c, calls
+
+
+OK_BODY = json.dumps({"model": "m", "id": "gen-1",
+                      "choices": [{"message": {"content": "hi"}}],
+                      "usage": {"prompt_tokens": 1, "completion_tokens": 1}})
+
+IN_FLIGHT_402 = json.dumps({"error": {
+    "message": "This request would exceed your available credits given your "
+               "current in-flight requests. Retry after in-flight requests "
+               "settle, or add credits.",
+    "code": 402, "metadata": {"reason": "in_flight_budget_exhausted"}}})
+
+
+def test_in_flight_402_is_retried_and_can_succeed():
+    """The full run lost 9 cases to this: the provider reserves budget per
+    concurrent call and refuses one that would overcommit, saying to retry
+    once in-flight requests settle. Treating it as fatal throws away a case
+    that would have succeeded moments later."""
+    c, calls = _client([_FakeResp(402, IN_FLIGHT_402), _FakeResp(200, OK_BODY)])
+    body = c.chat([{"role": "user", "content": "x"}], purpose="tool_turn")
+    assert body["id"] == "gen-1"
+    assert calls["n"] == 2, "should have retried the 402 exactly once"
+
+
+def test_a_genuine_out_of_credit_402_still_fails_without_retrying():
+    from agent.llm_client import RateLimitExhausted
+    hard = json.dumps({"error": {"message": "Insufficient credits.",
+                                 "code": 402}})
+    c, calls = _client([_FakeResp(402, hard)])
+    with pytest.raises(RateLimitExhausted):
+        c.chat([{"role": "user", "content": "x"}], purpose="tool_turn")
+    assert calls["n"] == 1, "a hard 402 must not be retried"
+
+
+def test_failure_message_reports_the_real_attempt_count():
+    """It used to interpolate max_attempts, so a call that broke immediately
+    still claimed five attempts -- misleading when diagnosing a run."""
+    from agent.llm_client import RateLimitExhausted
+    hard = json.dumps({"error": {"message": "Insufficient credits.",
+                                 "code": 402}})
+    c, _ = _client([_FakeResp(402, hard)])
+    with pytest.raises(RateLimitExhausted, match=r"after 1 attempt\(s\)"):
+        c.chat([{"role": "user", "content": "x"}], purpose="tool_turn")
+
+
+def test_a_429_is_retried_up_to_the_limit_then_reports_that_count():
+    from agent.llm_client import RateLimitExhausted
+    c, calls = _client([_FakeResp(429, "slow down")])
+    with pytest.raises(RateLimitExhausted, match=r"after 4 attempt\(s\)"):
+        c.chat([{"role": "user", "content": "x"}], purpose="tool_turn")
+    assert calls["n"] == 4
+
+
+def test_every_attempt_including_failures_reaches_the_ledger():
+    c, _ = _client([_FakeResp(402, IN_FLIGHT_402), _FakeResp(200, OK_BODY)])
+    c.chat([{"role": "user", "content": "x"}], purpose="tool_turn")
+    rows = list(c.ledger.read())
+    assert [r.status for r in rows] == [402, 200]
+    assert [r.ok for r in rows] == [False, True]

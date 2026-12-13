@@ -76,6 +76,8 @@ def main() -> int:
                     help="deterministic checks only; no model calls")
     ap.add_argument("--profile", choices=["dev", "prod"], default="prod")
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--judge-model", default=None,
+                    help="model slug for the judge; defaults to the text model")
     ap.add_argument("--limit", type=int, default=None)
     args = ap.parse_args()
 
@@ -98,12 +100,14 @@ def main() -> int:
               f"(first: {missing[0]})")
 
     client = None
+    judge_model = args.judge_model
     if not args.no_judge:
         settings = load_settings(profile=args.profile)
         run_id = f"eval-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
         ledger = UsageLedger(run_paths(run_id).ledger, run_id)
         client = OpenRouterClient(settings, ledger, workers=args.workers)
-        print(f"judge={settings.text_model} ledger={run_id}")
+        judge_model = args.judge_model or settings.text_model
+        print(f"judge={judge_model} ledger={run_id}")
 
     local = threading.local()
 
@@ -127,7 +131,7 @@ def main() -> int:
         judged = None
         if client is not None:
             judged = judge_case(case_id, req, row, truth, verdict.findings,
-                                client)
+                                client, model=judge_model)
         return case_id, {"det": verdict, "judge": judged}
 
     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
