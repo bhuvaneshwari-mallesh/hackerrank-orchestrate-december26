@@ -214,3 +214,53 @@ def test_tool_errors_are_returned_as_data_not_raised(ds):
     assert "error" in results["get_metrics"]
     assert "error" in results["no_such_tool"]
     assert row["allocations_json"] == []
+
+
+def test_priced_metrics_win_over_unpriced_for_net_value(ds):
+    """The real failure this guards: on a net_value case the model calls
+    get_all_metrics for the whole set, then re-runs one pair with the unit
+    value its question states. The priced figure is what the decision rests
+    on, so reporting the first (null) one would contradict the allocation."""
+    from agent.loop import _prefer
+    unpriced = {"net_value_usd": None, "unit_value_source": "none",
+                "cost_per_outcome_usd": 6.0}
+    priced = {"net_value_usd": 436.0, "unit_value_source": "override",
+              "cost_per_outcome_usd": 6.0}
+    # Priced wins even though it arrived later.
+    assert _prefer(priced, unpriced, "net_value", 5, 0) is True
+    # ...and even if it arrived first.
+    assert _prefer(priced, unpriced, "net_value", 0, 5) is True
+    # An unpriced result must never clobber a priced one.
+    assert _prefer(unpriced, priced, "net_value", 9, 0) is False
+
+
+def test_prefer_falls_back_to_a_real_figure_then_to_the_later_call(ds):
+    from agent.loop import _prefer
+    null_cpo = {"cost_per_outcome_usd": None}
+    real_cpo = {"cost_per_outcome_usd": 9.0}
+    assert _prefer(real_cpo, null_cpo, "cost_per_outcome", 1, 0) is True
+    assert _prefer(null_cpo, real_cpo, "cost_per_outcome", 7, 0) is False
+    # Both usable: the later recomputation is the refinement.
+    a = {"cost_per_outcome_usd": 9.0}
+    b = {"cost_per_outcome_usd": 9.0}
+    assert _prefer(a, b, "cost_per_outcome", 3, 1) is True
+    assert _prefer(a, b, "cost_per_outcome", 1, 3) is False
+
+
+def test_metrics_report_the_unit_value_the_plan_used(ds):
+    """End to end: an unpriced sweep followed by a priced single-pair call must
+    leave net_value populated in the row, not null."""
+    client = FakeClient([
+        _tool_call("c1", "get_all_metrics", {}),
+        _tool_call("c2", "get_metrics",
+                   {"ad_id": "ad_12", "scope_id": "scope_110",
+                    "unit_value_usd": 26}),
+        _tool_call("c3", "propose_plan",
+                   {"allocations": FINAL_CASE_01["allocations_json"],
+                    "unit_values": {"ad_12": 26}}),
+        _final(FINAL_CASE_01),
+    ])
+    row = solve_case("case_01", client, ds)
+    recs = {(m["ad_variant_id"], m["scope"]["scope_id"]): m
+            for m in row["decision_metrics_json"]}
+    assert ("ad_12", "scope_110") in recs

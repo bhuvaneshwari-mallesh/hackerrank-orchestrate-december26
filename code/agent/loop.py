@@ -326,7 +326,6 @@ def _metrics_from_trace(case_id: str, trace: CaseTrace,
     """
     objective = ds.request(case_id).get("objective") or "cost_per_outcome"
     out: list[dict[str, Any]] = []
-    seen: set[tuple[str, str, str]] = set()
     results: list[dict[str, Any]] = []
     for call in trace.tool_calls:
         name = call.get("name")
@@ -349,31 +348,68 @@ def _metrics_from_trace(case_id: str, trace: CaseTrace,
             trace.notes.append(
                 "decision_metrics came from propose_plan's recomputed figures; "
                 "the model proposed without calling get_all_metrics")
-    for res in results:
+    # A pair can be computed more than once: the model may call get_all_metrics
+    # for the whole set and then re-run one pair with the per-ad contribution
+    # terms its question states. The priced result is the one the decision
+    # rests on, so it must win -- keeping the first result would report a null
+    # net_value for a placement that was funded on a stated unit value.
+    best: dict[tuple[str, str, str], tuple[int, dict[str, Any], str, str]] = {}
+    order: list[tuple[str, str, str]] = []
+    for idx, res in enumerate(results):
         ad_id, scope_id = res.get("ad_id"), res.get("scope_id")
         if not ad_id or not scope_id:
             continue
         for d in res.get("deliveries") or []:
             key = (ad_id, scope_id, d.get("delivery_id") or "")
-            if key in seen:
+            if key not in best:
+                order.append(key)
+                best[key] = (idx, d, ad_id, scope_id)
                 continue
-            seen.add(key)
-            sec = dict(d.get("secondary") or {})
-            outcomes = d.get("qualifying_outcomes")
-            if isinstance(outcomes, float) and outcomes.is_integer():
-                outcomes = int(outcomes)
-            record = {
-                "ad_variant_id": ad_id,
-                "scope": {"scope_id": scope_id},
-                "spend_usd": d.get("spend_usd"),
-                "qualifying_outcomes": outcomes,
-                "primary": _primary_from_delivery(objective, d),
+            prev_idx, prev_d, _, _ = best[key]
+            if _prefer(d, prev_d, objective, idx, prev_idx):
+                best[key] = (idx, d, ad_id, scope_id)
+
+    for key in order:
+        _, d, ad_id, scope_id = best[key]
+        sec = dict(d.get("secondary") or {})
+        outcomes = d.get("qualifying_outcomes")
+        if isinstance(outcomes, float) and outcomes.is_integer():
+            outcomes = int(outcomes)
+        record = {
+            "ad_variant_id": ad_id,
+            "scope": {"scope_id": scope_id},
+            "spend_usd": d.get("spend_usd"),
+            "qualifying_outcomes": outcomes,
+            "primary": _primary_from_delivery(objective, d),
+        }
+        if sec:
+            record["secondary"] = {
+                k: sec.get(k) for k in
+                ("name", "value", "unit", "status",
+                 "operator", "limit", "meets_limit")
             }
-            if sec:
-                record["secondary"] = {
-                    k: sec.get(k) for k in
-                    ("name", "value", "unit", "status",
-                     "operator", "limit", "meets_limit")
-                }
-            out.append(record)
+        out.append(record)
     return out
+
+
+def _prefer(new: dict[str, Any], old: dict[str, Any], objective: str,
+            new_idx: int, old_idx: int) -> bool:
+    """Should this delivery's figures replace the ones already held?
+
+    A result computed with an explicit unit value beats one computed without,
+    whichever arrived first; a figure beats a null; otherwise the later call
+    wins, since the model only recomputes a pair to refine it.
+    """
+    if objective == "net_value":
+        new_priced = (new.get("unit_value_source") or "none") != "none"
+        old_priced = (old.get("unit_value_source") or "none") != "none"
+        if new_priced != old_priced:
+            return new_priced
+    field = {"net_value": "net_value_usd",
+             "max_confirmed_outcomes": "qualifying_outcomes"}.get(
+                 objective, "cost_per_outcome_usd")
+    new_has = new.get(field) is not None
+    old_has = old.get(field) is not None
+    if new_has != old_has:
+        return new_has
+    return new_idx > old_idx
