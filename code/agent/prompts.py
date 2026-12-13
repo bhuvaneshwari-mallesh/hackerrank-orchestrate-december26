@@ -57,6 +57,23 @@ correct `unit_values`.
   confirmed delivery fails the limit, leave that money unallocated rather \
   than fund it. propose_plan enforces this; treat a rejection as information, \
   not an obstacle to route around.
+- Call get_all_metrics ONCE, before you rank anything. It returns the \
+  primary and secondary metric for every eligible ad x scope candidate of \
+  this case in one call. Ranking on a subset silently discards the option \
+  that may have been best, and decision_metrics_json is built from the \
+  candidates you actually evaluated. Use get_metrics for a single pair only \
+  to re-check one candidate with a per-ad unit value or incentive you did \
+  not pass the first time.
+- Size each funded allocation at its full allocatable_cap_usd, which \
+  list_candidates gives you, taking candidates in the order the question's \
+  own ranking rule prefers until the budget runs out; the last one funded \
+  takes whatever budget remains. An ad's observed_spend_usd is what the \
+  client ALREADY spent on a past delivery -- it is evidence, never the size \
+  of the new allocation, and copying it under-funds the plan. Fund below the \
+  cap only when the question itself gives a reason to hold money back (a \
+  reservation to subtract, a stated per-placement ceiling, an overlap or \
+  bundle constraint); when it does, say which words in the question require \
+  it in your rationale.
 - Use only evidence reported on or before this case's as_of cutoff -- the \
   tools already filter to it, so a report you cannot retrieve is not yet \
   available, not something to infer.

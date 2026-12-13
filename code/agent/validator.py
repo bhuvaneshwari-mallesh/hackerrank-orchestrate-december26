@@ -31,6 +31,7 @@ class PlanCheck:
     budget_usd: float
     violations: list[Violation] = field(default_factory=list)
     recomputed_metrics: list[dict[str, Any]] = field(default_factory=list)
+    advisories: list[dict[str, Any]] = field(default_factory=list)
 
     def as_json(self) -> dict[str, Any]:
         return {
@@ -41,6 +42,7 @@ class PlanCheck:
             "budget_usd": self.budget_usd,
             "violations": [v.__dict__ for v in self.violations],
             "recomputed_metrics": self.recomputed_metrics,
+            "advisories": self.advisories,
         }
 
 
@@ -52,6 +54,7 @@ def validate_plan(case_id: str, allocations: list[dict[str, Any]],
     as_of, budget = req["as_of"], float(req["budget_usd"] or 0.0)
     eligible = {s["scope_id"]: s for s in ds.scopes(case_id, eligible_only=True)}
     violations: list[Violation] = []
+    advisories: list[dict[str, Any]] = []
     normalised: list[dict[str, Any]] = []
     metrics: list[dict[str, Any]] = []
 
@@ -108,6 +111,21 @@ def validate_plan(case_id: str, allocations: list[dict[str, Any]],
 
         limit = ds.ad_limit(scope_id, ad_id, as_of)
         cap = _cap(scope["max_spend_usd"], limit)
+        # Funding below the cap is legal -- some questions require holding
+        # money back -- so this is reported, never a violation.
+        if cap is not None and amount < cap - CENTS:
+            advisories.append({
+                "code": "under_cap",
+                "ad_id": ad_id,
+                "scope_id": scope_id,
+                "allocation_usd": amount,
+                "allocatable_cap_usd": cap,
+                "message": (
+                    f"funded ${amount:.2f} of an available ${cap:.2f}; raise it to "
+                    "the cap unless the question gives a reason to hold money back "
+                    "(do not mistake a past delivery's observed_spend_usd for the "
+                    "size of this allocation)"),
+            })
         if cap is not None and amount > cap + CENTS:
             which = []
             if scope["max_spend_usd"] is not None:
@@ -168,6 +186,7 @@ def validate_plan(case_id: str, allocations: list[dict[str, Any]],
         budget_usd=budget,
         violations=violations,
         recomputed_metrics=metrics,
+        advisories=advisories,
     )
 
 

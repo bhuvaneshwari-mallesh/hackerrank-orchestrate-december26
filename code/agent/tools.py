@@ -346,3 +346,41 @@ def get_peer_benchmarks(case_id: str, ds: Dataset | None = None) -> dict[str, An
                 "qualifying_outcomes": ds.outcome_count(
                     d["delivery_id"], req["success_event"], as_of).value,
             } for d in rows]}
+
+
+def get_all_metrics(
+    case_id: str,
+    ds: Dataset | None = None,
+    unit_values: dict[str, float] | None = None,
+    incentives: dict[str, float] | None = None,
+) -> dict[str, Any]:
+    """Metrics for every eligible ad x scope candidate of this case, in one call.
+
+    Ranking needs the whole candidate set, and the set is small by design, so
+    fetching it per pair costs a model round trip each time and resends the
+    growing conversation with it. unit_values / incentives map ad_id -> figure
+    for the requests that state contribution terms per ad in the question.
+    """
+    ds = ds or dataset()
+    cands = list_candidates(case_id, ds=ds)
+    unit_values = unit_values or {}
+    incentives = incentives or {}
+    seen: set[tuple[str, str]] = set()
+    out: list[dict[str, Any]] = []
+    for c in cands.get("candidates") or []:
+        ad_id, scope_id = c.get("ad_id"), c.get("scope_id")
+        if not ad_id or not scope_id or (ad_id, scope_id) in seen:
+            continue
+        seen.add((ad_id, scope_id))
+        out.append(get_metrics(
+            case_id, ad_id, scope_id, ds=ds,
+            unit_value_usd=unit_values.get(ad_id),
+            incentive_usd=incentives.get(ad_id),
+        ))
+    return {
+        "case_id": case_id,
+        "as_of": cands.get("as_of"),
+        "budget_usd": cands.get("budget_usd"),
+        "candidate_count": len(out),
+        "metrics": out,
+    }

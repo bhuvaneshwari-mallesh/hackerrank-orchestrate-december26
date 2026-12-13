@@ -160,7 +160,7 @@ def solve_case(
                 })
                 continue
 
-        row = _build_row(case_id, parsed, accepted_plan, trace)
+        row = _build_row(case_id, parsed, accepted_plan, trace, ds)
         if trace_sink:
             trace_sink(trace)
         return row
@@ -169,7 +169,8 @@ def solve_case(
     if accepted_plan is None:
         accepted_plan = _fallback_plan(case_id, trace, funcs)
     trace.notes.append("turn budget exhausted; row built from the validated plan")
-    row = _build_row(case_id, _parse_final(trace.final_raw or "") or {}, accepted_plan, trace)
+    row = _build_row(case_id, _parse_final(trace.final_raw or "") or {},
+                     accepted_plan, trace, ds)
     if trace_sink:
         trace_sink(trace)
     return row
@@ -256,17 +257,110 @@ def _fallback_plan(case_id: str, trace: CaseTrace,
 
 
 def _build_row(case_id: str, parsed: dict[str, Any], plan: dict[str, Any],
-               trace: CaseTrace) -> dict[str, Any]:
+               trace: CaseTrace, ds: Dataset) -> dict[str, Any]:
     """Assemble the output.csv row. The validated plan -- not the model's
     restatement -- is authoritative for money."""
     row: dict[str, Any] = {"case_id": case_id}
     for col in JSON_COLUMNS:
         val = parsed.get(col)
-        row[col] = val if isinstance(val, list) else []
+        if isinstance(val, list):
+            row[col] = val
+        else:
+            row[col] = []
+            if val is not None:
+                trace.notes.append(
+                    f"{col} was {type(val).__name__}, not a list; replaced with []")
     row["allocations_json"] = plan["allocations"]
     row["unallocated_budget_usd"] = plan["unallocated_budget_usd"]
+    row["decision_metrics_json"] = _metrics_from_trace(case_id, trace, ds)
     rationale = parsed.get("rationale")
     row["rationale"] = rationale if isinstance(rationale, str) else ""
     if not row["rationale"]:
         trace.notes.append("model supplied no rationale")
     return row
+
+
+_PRIMARY_UNIT = {
+    "cost_per_outcome": "USD",
+    "net_value": "USD",
+    "max_confirmed_outcomes": "count",
+}
+
+
+def _primary_from_delivery(objective: str, d: dict[str, Any]) -> dict[str, Any]:
+    """The primary metric for one delivery, named by the request's objective.
+
+    The objective names the metric; the value comes from the figure the
+    deterministic tool already computed for it. A figure the evidence cannot
+    support reads as `unavailable` rather than as a zero.
+    """
+    if objective == "net_value":
+        value = d.get("net_value_usd")
+    elif objective == "max_confirmed_outcomes":
+        value = d.get("qualifying_outcomes")
+        # A count reads as a count, not 19.0.
+        if isinstance(value, float) and value.is_integer():
+            value = int(value)
+    else:
+        value = d.get("cost_per_outcome_usd")
+    status = d.get("outcome_status") or "unavailable"
+    if value is None:
+        status = "unavailable"
+    return {
+        "name": objective,
+        "value": value,
+        "unit": _PRIMARY_UNIT.get(objective, "USD"),
+        "status": status,
+    }
+
+
+def _metrics_from_trace(case_id: str, trace: CaseTrace,
+                        ds: Dataset) -> list[dict[str, Any]]:
+    """Rebuild decision_metrics_json from the get_metrics results in the trace.
+
+    Same principle as the allocations: the deterministic tool output is
+    authoritative, not the model's restatement of it. The model decides which
+    candidates to evaluate; the numbers and the contract shape come from here.
+    """
+    objective = ds.request(case_id).get("objective") or "cost_per_outcome"
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str]] = set()
+    results: list[dict[str, Any]] = []
+    for call in trace.tool_calls:
+        name = call.get("name")
+        if name not in ("get_metrics", "get_all_metrics"):
+            continue
+        res = call.get("result") or {}
+        if not isinstance(res, dict) or res.get("error"):
+            continue
+        # get_all_metrics wraps one record per candidate; get_metrics is one.
+        results.extend(res.get("metrics") or []) if name == "get_all_metrics" \
+            else results.append(res)
+    for res in results:
+        ad_id, scope_id = res.get("ad_id"), res.get("scope_id")
+        if not ad_id or not scope_id:
+            continue
+        for d in res.get("deliveries") or []:
+            key = (ad_id, scope_id, d.get("delivery_id") or "")
+            if key in seen:
+                continue
+            seen.add(key)
+            sec = dict(d.get("secondary") or {})
+            outcomes = d.get("qualifying_outcomes")
+            if isinstance(outcomes, float) and outcomes.is_integer():
+                outcomes = int(outcomes)
+            record = {
+                "ad_variant_id": ad_id,
+                "scope": {"scope_id": scope_id},
+                "spend_usd": d.get("spend_usd"),
+                "qualifying_outcomes": outcomes,
+                "primary": _primary_from_delivery(objective, d),
+            }
+            if sec:
+                record["secondary"] = {
+                    k: sec.get(k) for k in
+                    ("name", "value", "unit", "status",
+                     "operator", "limit", "meets_limit")
+                }
+            out.append(record)
+    return out

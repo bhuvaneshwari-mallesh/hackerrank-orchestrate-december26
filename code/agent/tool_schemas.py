@@ -56,6 +56,45 @@ TOOLS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "get_all_metrics",
+            "description": (
+                "Compute the primary and secondary metric for EVERY eligible "
+                "ad x scope candidate of this case in a single call, as of the "
+                "cutoff. Use this once, before ranking, instead of calling "
+                "get_metrics per pair -- it returns the same figures for the "
+                "whole candidate set. Pass unit_values/incentives only when the "
+                "question states per-ad contribution terms that differ from the "
+                "request's own columns (e.g. '$22 per qualifying unit for ad_09 "
+                "and $25 for ad_11'), keyed by ad_id. All arithmetic happens "
+                "here -- do not compute cost per outcome or net value yourself."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "unit_values": {
+                        "type": "object",
+                        "description": (
+                            "ad_id -> per-qualifying-outcome value in USD, only "
+                            "for ads the question prices explicitly."
+                        ),
+                        "additionalProperties": {"type": "number"},
+                    },
+                    "incentives": {
+                        "type": "object",
+                        "description": (
+                            "ad_id -> per-outcome incentive cost in USD, only "
+                            "where the question states one."
+                        ),
+                        "additionalProperties": {"type": "number"},
+                    },
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "get_metrics",
             "description": (
                 "Compute the primary and secondary metric for one ad in one "
@@ -241,6 +280,10 @@ def build_toolset(case_id: str, ds: Dataset) -> dict[str, Callable[..., dict[str
     return {
         "get_brief": lambda **kw: T.get_brief(case_id, ds=ds),
         "list_candidates": lambda **kw: T.list_candidates(case_id, ds=ds),
+        "get_all_metrics": lambda unit_values=None, incentives=None, **kw: (
+            T.get_all_metrics(case_id, ds=ds, unit_values=unit_values,
+                              incentives=incentives)
+        ),
         "get_metrics": lambda ad_id, scope_id, unit_value_usd=None, incentive_usd=None, **kw: (
             T.get_metrics(case_id, ad_id, scope_id, ds=ds,
                           unit_value_usd=unit_value_usd, incentive_usd=incentive_usd)
