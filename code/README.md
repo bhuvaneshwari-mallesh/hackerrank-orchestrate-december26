@@ -91,6 +91,28 @@ one. Among placements that all pass the caps and the limit, nothing forces the
 higher-value pick, because the ranking basis is stated per question. That is
 the evaluator's job, and it is the place where real risk sits.
 
+### One pair, several deliveries
+
+An ad can run in the same scope across more than one delivery record, which
+happens in 10 of the 500 scored cases. Funding, the scope cap, the ad limit and
+`decision_metrics_json` are all keyed per (ad, scope), so a pair is reported on
+its totals: total spend over total outcomes, total flagged over total reviewed.
+Never the mean of per-delivery rates, which would weight a small delivery
+equally with a large one.
+
+No sample case has a duplicated pair, so the published answers do not settle
+this. The data does: in all ten cases the pair's pooled spend exactly equals
+the competing ad's single-delivery spend, so the dataset is built to compare
+two ads at identical spend, and only the pooled figures make that comparison
+mean anything.
+
+It changes decisions. One case funds a different ad once its two deliveries
+are read together (4.58 cost per outcome pooled, against 11.00 from the first
+delivery alone), and another's pooled secondary rate fails a limit that either
+delivery passed on its own. The funding gate stays per delivery, which is
+stricter than pooling: a pooled rate that passes can still contain a measured
+delivery that failed, and that disqualifies the pair.
+
 ### Evidence and the cutoff
 
 `as_of` is the evidence cutoff, applied in the data layer so a model cannot
@@ -104,6 +126,15 @@ That rule is an interpretation of the problem statement, not a quotation from
 it, so it was checked against the data before being enforced: across the 37
 worked samples there are 64 placements whose secondary report settles after the
 case's cutoff, and the published answers fund **none** of them. 64 to 0.
+
+A further wrinkle, in one case of the 500: a delivery carries a complete audit,
+and then a revision with no figure in it, dated before the cutoff and settling
+after. The status follows the latest report, so the metric reads pending, and
+the last complete figure is carried alongside it rather than discarded. That
+case's own question states the rule — if the latest audit is pending, defer
+that ad and use the settled alternative — which is the general lesson of this
+dataset: the question's words govern, and a rule derived from the records alone
+can contradict them.
 
 ### How comparison results are used
 
@@ -144,6 +175,19 @@ questions ask about the footage — and those two reached opposite conclusions
 about the same two ads, because one question requires a silent graphic with no
 live performer and the other requires the live booth.
 
+### Citations
+
+`evidence_refs_json` is derived from the tool results in each case's trace,
+the same way `decision_metrics_json` is, so every `source_id` names a record
+the run genuinely retrieved and every `detail` is restated from the figures
+rather than from the model's recollection. Left to the model this drifted three
+ways — citing the tool it called rather than a record, listing bare ids with no
+claim attached, and putting the claim under `description` where the contract
+documents `detail`. A claim the model wrote about a record is kept when its
+`source_id` resolves. A `comparison_id` that names no retrieved comparison is
+set to null, with the observation kept and marked as the agent's own reading,
+since a coined id reads as a comparison that exists.
+
 ## The evaluator
 
 ```
@@ -181,11 +225,26 @@ is the worst of its three axes.
 
 The checks were calibrated against the 37 published worked plans, which must
 pass: a check that rejects HackerRank's own answers is a broken check, not a
-finding. They return 33 pass and 4 warn there, with no fails, and the four
-warnings are all `possibly_misranked` on cases whose questions state a ranking
-basis the structured columns cannot express. The test suite also corrupts
-known-good rows one field at a time and asserts the specific check fires, since
-an evaluator that passes everything certifies nothing.
+finding. Four of the first draft's checks did exactly that and were wrong —
+they read a proposed future test as missing comparison data, demanded a
+citation field the published format does not have, flagged funding nothing
+where the question commits the budget elsewhere, and assumed an outright
+ranking basis. They now return 33 pass and 4 warn on the samples, with no
+fails.
+
+Run against the real 500 the deterministic layer found 37 failures, every one a
+defect in the agent, the evaluator, or both, and none visible from the samples:
+the delivery pooling above, 205 cases citing a tool rather than a record, 26
+coined comparison ids, and one superseded audit. After those fixes it returns
+449 pass, 51 warn and no failures. The 48 remaining ranking warnings are cases
+where no arithmetic can settle the question — one defines its own projection
+rule, under which the funded ad yields 11 outcomes against 9 for the candidate
+the check preferred — so they are referred to the judge rather than answered by
+reading the question mechanically.
+
+The test suite also corrupts known-good rows one field at a time and asserts
+the specific check fires on the right axis, since an evaluator that passes
+everything certifies nothing.
 
 ## Tests
 

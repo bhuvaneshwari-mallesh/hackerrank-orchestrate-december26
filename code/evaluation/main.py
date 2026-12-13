@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 import threading
 from collections import Counter
@@ -72,6 +73,11 @@ def main() -> int:
                     help="run whose traces should inform the evidence checks")
     ap.add_argument("--out", default=str(REPO_ROOT / "code" / "evaluation" /
                                          "evaluation.md"))
+    ap.add_argument("--seed-from", default=None,
+                    help="recover judgements from a finished evaluation.md "
+                         "into the cache, then exit")
+    ap.add_argument("--rejudge", action="store_true",
+                    help="ignore saved judgements and judge every case again")
     ap.add_argument("--no-judge", action="store_true",
                     help="deterministic checks only; no model calls")
     ap.add_argument("--profile", choices=["dev", "prod"], default="prod")
@@ -80,6 +86,11 @@ def main() -> int:
                     help="model slug for the judge; defaults to the text model")
     ap.add_argument("--limit", type=int, default=None)
     args = ap.parse_args()
+
+    if args.seed_from:
+        print(seed_judgements_from_report(Path(args.seed_from),
+                                          args.run_id or "eval"))
+        return 0
 
     source = ("sample_marketing_requests.csv" if args.source == "sample"
               else args.source)
@@ -109,6 +120,32 @@ def main() -> int:
         judge_model = args.judge_model or settings.text_model
         print(f"judge={judge_model} ledger={run_id}")
 
+    # A judgement costs a model call, so each is saved as it is made. A later
+    # run judges only what is missing -- after a credit top-up, or when a few
+    # cases came back unparseable -- instead of paying for all 500 again.
+    jdir = run_paths(args.run_id or "eval").root / "judgements"
+    cached: dict[str, dict] = {}
+    if not args.no_judge and not args.rejudge:
+        for f in jdir.glob("*.json"):
+            try:
+                got = json.loads(f.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                continue
+            if isinstance(got, dict) and "unavailable" not in got:
+                cached[f.stem] = got
+        if cached:
+            print(f"reusing {len(cached)} saved judgement(s); "
+                  f"{len(case_ids) - len(cached)} still to judge")
+
+    def save_judgement(case_id: str, judged: dict) -> None:
+        if not judged or "unavailable" in judged:
+            return
+        jdir.mkdir(parents=True, exist_ok=True)
+        tmp = jdir / f"{case_id}.json.tmp"
+        tmp.write_text(json.dumps(judged, ensure_ascii=False),
+                       encoding="utf-8")
+        tmp.replace(jdir / f"{case_id}.json")
+
     local = threading.local()
 
     def data_for_thread() -> EvalData:
@@ -128,10 +165,11 @@ def main() -> int:
         verdict = evaluate_case(case_id, row, req, data,
                                 trace=_trace(args.run_id, case_id))
         truth = _rebuild_truth(case_id, req, data)
-        judged = None
-        if client is not None:
+        judged = cached.get(case_id)
+        if judged is None and client is not None:
             judged = judge_case(case_id, req, row, truth, verdict.findings,
                                 client, model=judge_model)
+            save_judgement(case_id, judged)
         return case_id, {"det": verdict, "judge": judged}
 
     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
@@ -320,3 +358,45 @@ def _render_case(cid: str, p: dict) -> list[str]:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+_AXIS_LINE = re.compile(r"^- _(evidence|reasoning|decision)_ \(([a-z]+)\): (.*)$")
+
+
+def seed_judgements_from_report(report: Path, run_id: str) -> dict:
+    """Recover judgements from a finished evaluation.md into the cache.
+
+    Each judgement cost a model call. The first full judged run wrote them
+    only into the report, so this reads them back rather than paying to
+    produce them again when a later run needs to fill in the cases that were
+    missed.
+    """
+    if not report.exists():
+        return {"recovered": 0, "reason": "no such report"}
+    jdir = run_paths(run_id).root / "judgements"
+    jdir.mkdir(parents=True, exist_ok=True)
+    case_id, summary, axes = None, "", {}
+    recovered = 0
+
+    def flush() -> int:
+        if not case_id or len(axes) != 3:
+            return 0
+        payload = dict(axes)
+        payload["summary"] = summary
+        (jdir / f"{case_id}.json").write_text(
+            json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        return 1
+
+    for line in report.read_text(encoding="utf-8").splitlines():
+        if line.startswith("### "):
+            recovered += flush()
+            case_id, summary, axes = line[4:].strip(), "", {}
+            continue
+        m = _AXIS_LINE.match(line)
+        if m and case_id:
+            axes[m.group(1)] = {"verdict": m.group(2), "why": m.group(3)}
+        elif (line.startswith("_") and line.endswith("_") and case_id
+              and not summary and len(line) > 2):
+            summary = line.strip("_")
+    recovered += flush()
+    return {"recovered": recovered, "dir": str(jdir)}
