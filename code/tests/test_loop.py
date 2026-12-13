@@ -110,15 +110,76 @@ def test_rejected_plan_is_retried_then_falls_back(ds):
 
 def test_unvalidated_final_answer_is_validated_before_use(ds):
     """A model that answers without ever calling propose_plan still gets its
-    allocations recomputed server-side."""
+    allocations recomputed server-side.
+
+    Answering with no metric retrieved also trips the metrics gate once, so
+    the model is asked to compare the candidates before its plan is taken.
+    """
     client = FakeClient([
+        _final(FINAL_CASE_01),                      # blind: gate sends it back
+        _tool_call("c1", "get_all_metrics", {}),    # model complies
+        _final(FINAL_CASE_01),                      # same plan, now evidenced
+    ])
+    traces = []
+    row = solve_case("case_01", client, ds, trace_sink=traces.append)
+    checks = traces[0].plan_checks
+    assert checks, "loop must validate an unvalidated answer"
+    assert any(v["code"] == "metrics_not_retrieved"
+               for c in checks for v in c["violations"])
+    assert checks[-1]["ok"] is True
+    assert row["unallocated_budget_usd"] == 15.0
+    assert row["decision_metrics_json"], "metrics must reach the row"
+
+
+def test_metrics_gate_fires_once_and_lets_a_legal_plan_through(ds):
+    """The gate challenges a blind plan, but must not strand a legal one: a
+    model that ignores the nudge still gets its allocations, not an empty
+    fallback."""
+    allocs = FINAL_CASE_01["allocations_json"]
+    client = FakeClient([
+        _tool_call("c1", "propose_plan", {"allocations": allocs}),  # gated
+        _tool_call("c2", "propose_plan", {"allocations": allocs}),  # ignored
         _final(FINAL_CASE_01),
     ])
     traces = []
     row = solve_case("case_01", client, ds, trace_sink=traces.append)
-    assert traces[0].plan_checks, "loop must validate an unvalidated answer"
-    assert traces[0].plan_checks[-1]["ok"] is True
+    checks = traces[0].plan_checks
+    assert any(v["code"] == "metrics_not_retrieved"
+               for c in checks for v in c["violations"])
+    assert sum(1 for c in checks for v in c["violations"]
+               if v["code"] == "metrics_not_retrieved") == 1, "one-shot"
+    assert checks[-1]["ok"] is True
+    assert len(row["allocations_json"]) == 2
     assert row["unallocated_budget_usd"] == 15.0
+
+
+def test_metrics_gate_stays_quiet_when_metrics_were_retrieved(ds):
+    client = FakeClient([
+        _tool_call("c1", "get_all_metrics", {}),
+        _tool_call("c2", "propose_plan",
+                   {"allocations": FINAL_CASE_01["allocations_json"]}),
+        _final(FINAL_CASE_01),
+    ])
+    traces = []
+    solve_case("case_01", client, ds, trace_sink=traces.append)
+    assert not any(v["code"] == "metrics_not_retrieved"
+                   for c in traces[0].plan_checks for v in c["violations"])
+
+
+def test_metrics_fall_back_to_recomputed_figures(ds):
+    """A plan that never retrieved a metric must still carry decision_metrics:
+    propose_plan recomputes the funded placements, so report those rather than
+    emitting an empty contract field."""
+    allocs = FINAL_CASE_01["allocations_json"]
+    client = FakeClient([
+        _tool_call("c1", "propose_plan", {"allocations": allocs}),
+        _tool_call("c2", "propose_plan", {"allocations": allocs}),
+        _final(FINAL_CASE_01),
+    ])
+    traces = []
+    row = solve_case("case_01", client, ds, trace_sink=traces.append)
+    assert row["decision_metrics_json"], "metrics field must not be empty"
+    assert any("recomputed" in n for n in traces[0].notes)
 
 
 def test_malformed_json_is_retried_then_raises(ds):

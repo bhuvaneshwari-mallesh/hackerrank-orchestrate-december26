@@ -246,13 +246,13 @@ def _fallback_plan(case_id: str, trace: CaseTrace,
         bad = {(v.get("ad_id"), v.get("scope_id")) for v in check.get("violations") or []}
         kept = [a for a in allocs
                 if (a["ad_variant_id"], a["scope"]["scope_id"]) not in bad]
-        candidate = funcs["propose_plan"](allocations=kept)
+        candidate = funcs["_validate_plan"](allocations=kept)
         if candidate.get("ok") and (
             best is None or candidate["allocated_usd"] > best["allocated_usd"]
         ):
             best = candidate
     if best is None:
-        best = funcs["propose_plan"](allocations=[])
+        best = funcs["_validate_plan"](allocations=[])
     trace.notes.append(
         f"fallback plan kept {len(best['allocations'])} validated allocation(s)")
     return best
@@ -338,6 +338,17 @@ def _metrics_from_trace(case_id: str, trace: CaseTrace,
         # get_all_metrics wraps one record per candidate; get_metrics is one.
         results.extend(res.get("metrics") or []) if name == "get_all_metrics" \
             else results.append(res)
+    if not results:
+        # The model proposed a plan without retrieving a metric. propose_plan
+        # recomputes the funded placements server-side anyway, so report those
+        # rather than leaving the contract's metrics field empty. It covers
+        # only what was funded, which is why the gate asks for the full set.
+        for check in trace.plan_checks:
+            results.extend(check.get("recomputed_metrics") or [])
+        if results:
+            trace.notes.append(
+                "decision_metrics came from propose_plan's recomputed figures; "
+                "the model proposed without calling get_all_metrics")
     for res in results:
         ad_id, scope_id = res.get("ad_id"), res.get("scope_id")
         if not ad_id or not scope_id:

@@ -303,14 +303,47 @@ def build_toolset(case_id: str, ds: Dataset, client: Any = None,
                   media_cache_dir: Any = None) -> dict[str, Callable[..., dict[str, Any]]]:
     """Bind every tool to this one case_id. The model never supplies case_id;
     it cannot reach another case's evidence through these functions."""
+    # Tracks whether this case's candidates have actually been evaluated.
+    # A plan proposed before any metric was retrieved is a ranking made blind,
+    # even when every allocation happens to be legal, so propose_plan sends it
+    # back once. One-shot on purpose: the gate exists to prompt retrieval, not
+    # to turn an otherwise legal plan into a funded-nothing fallback if the
+    # model never complies.
+    state = {"metrics_retrieved": False, "gate_fired": False}
+
+    def _mark(result: dict[str, Any]) -> dict[str, Any]:
+        state["metrics_retrieved"] = True
+        return result
+
+    def _propose(allocations, unit_values=None, **kw):
+        check = validate_plan(case_id, allocations, ds=ds,
+                              unit_values=unit_values).as_json()
+        if (allocations and not state["metrics_retrieved"]
+                and not state["gate_fired"]):
+            state["gate_fired"] = True
+            check["ok"] = False
+            check["violations"] = [{
+                "code": "metrics_not_retrieved",
+                "message": (
+                    "no metric has been retrieved for this case, so these "
+                    "allocations were chosen without comparing the candidates. "
+                    "Call get_all_metrics, compare every candidate on the "
+                    "ranking rule this question states, then propose again. "
+                    "The metrics for the placements you named are in "
+                    "recomputed_metrics below, but they do not cover the "
+                    "candidates you did not fund."),
+                "ad_id": None, "scope_id": None,
+            }] + check["violations"]
+        return check
+
     return {
         "get_brief": lambda **kw: T.get_brief(case_id, ds=ds),
         "list_candidates": lambda **kw: T.list_candidates(case_id, ds=ds),
-        "get_all_metrics": lambda unit_values=None, incentives=None, **kw: (
+        "get_all_metrics": lambda unit_values=None, incentives=None, **kw: _mark(
             T.get_all_metrics(case_id, ds=ds, unit_values=unit_values,
                               incentives=incentives)
         ),
-        "get_metrics": lambda ad_id, scope_id, unit_value_usd=None, incentive_usd=None, **kw: (
+        "get_metrics": lambda ad_id, scope_id, unit_value_usd=None, incentive_usd=None, **kw: _mark(
             T.get_metrics(case_id, ad_id, scope_id, ds=ds,
                           unit_value_usd=unit_value_usd, incentive_usd=incentive_usd)
         ),
@@ -328,7 +361,13 @@ def build_toolset(case_id: str, ds: Dataset, client: Any = None,
             {"ad_id": ad_id, "error": "vision is not available in this run"}
         ),
         "get_peer_benchmarks": lambda **kw: T.get_peer_benchmarks(case_id, ds=ds),
-        "propose_plan": lambda allocations, unit_values=None, **kw: (
-            validate_plan(case_id, allocations, ds=ds, unit_values=unit_values).as_json()
+        "propose_plan": _propose,
+        # Ungated, and deliberately absent from TOOLS so the model cannot
+        # reach it: the loop uses this to validate a final answer that skipped
+        # propose_plan, and to build a fallback. The gate is there to make the
+        # model retrieve evidence, not to block the loop's own safety checks.
+        "_validate_plan": lambda allocations, unit_values=None, **kw: (
+            validate_plan(case_id, allocations, ds=ds,
+                          unit_values=unit_values).as_json()
         ),
     }
