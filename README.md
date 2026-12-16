@@ -51,9 +51,9 @@ flowchart TD
     DB -. reads independently .-> DET
     JUDGE --> REPORT["evaluation.md<br/>one verdict per case"]
 
-    style Agent fill:#eef5ff,stroke:#6699cc
-    style Verify fill:#fff3e0,stroke:#cc8800
-    style Evaluator fill:#f1f8e9,stroke:#669933
+    style Agent fill:#eef5ff,stroke:#6699cc,color:#1a1a1a
+    style Verify fill:#fff3e0,stroke:#cc8800,color:#1a1a1a
+    style Evaluator fill:#f1f8e9,stroke:#669933,color:#1a1a1a
 ```
 
 This split exists for a specific reason. An earlier hackathon attempt (October 2026) scored poorly because it was a deterministic if/else system wearing an agent's clothing — branching on keywords and case IDs rather than actually reasoning over the request. This build was designed against that failure mode directly, not cosmetically: `objective` (`cost_per_outcome` / `net_value` / `max_confirmed_outcomes`) is treated in the code and the prompt as a *label*, not a formula — the same label covers different arithmetic in different requests, with the real rule stated in each question's own prose. Nothing in the codebase branches on `case_id` or keyword-matches the question text; `case_id` is bound as a closure when the toolset is built per request, so the model can't even name another case's evidence. What makes it a real agent isn't that the LLM talks — it's that the LLM's actual judgment (which rule applies, what the evidence supports) determines the outcome, while arithmetic it could get wrong is taken out of its hands entirely.
